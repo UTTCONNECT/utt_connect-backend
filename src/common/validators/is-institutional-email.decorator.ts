@@ -1,8 +1,4 @@
-import {
-  registerDecorator,
-  ValidationArguments,
-  ValidationOptions,
-} from 'class-validator';
+import { registerDecorator, ValidationOptions } from 'class-validator';
 import {
   describeAllowedEmailDomains,
   isInstitutionalEmail,
@@ -28,8 +24,6 @@ export function IsInstitutionalEmail(
       validator: {
         validate: (value: unknown) =>
           typeof value === 'string' && isInstitutionalEmail(value),
-        defaultMessage: (_args: ValidationArguments) =>
-          `Solo se aceptan correos institucionales (${describeAllowedEmailDomains()})`,
       },
     });
   };
