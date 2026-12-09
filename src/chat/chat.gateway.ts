@@ -9,6 +9,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { SessionsService } from '../auth/sessions.service';
 import { AuthenticatedUser } from '../common/interfaces/authenticated-user.interface';
 import { ChatService } from './chat.service';
 import { SendMessageDto } from './dto/send-message.dto';
@@ -32,6 +33,7 @@ export class ChatGateway implements OnGatewayConnection {
   constructor(
     private readonly jwtService: JwtService,
     private readonly chatService: ChatService,
+    private readonly sessions: SessionsService,
   ) {}
 
   async handleConnection(socket: ChatSocket): Promise<void> {
@@ -47,6 +49,10 @@ export class ChatGateway implements OnGatewayConnection {
       }
 
       const user = await this.jwtService.verifyAsync<AuthenticatedUser>(token);
+
+      if (!user.jti || !(await this.sessions.isActive(user.jti, user.sub))) {
+        throw new Error('inactive session');
+      }
 
       socket.data.user = user;
       await socket.join(`user:${user.sub}`);
