@@ -16,7 +16,9 @@ export const RBAC_MAX_PAGE_SIZE = 100;
  */
 export class QueryRbacDto {
   @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @MaxLength(120)
   search?: string;
