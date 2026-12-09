@@ -69,6 +69,10 @@
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
+    "moduleNameMapper": {
+      "^@nestjs/typeorm$": "<rootDir>/../test/mocks/nestjs-typeorm.mock.ts",
+      "^@nestjs/mapped-types$": "<rootDir>/../test/mocks/nestjs-mapped-types.mock.ts"
+    },
     "collectCoverageFrom": [
       "**/*.(t|j)s"
     ],
