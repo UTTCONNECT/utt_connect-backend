@@ -10,6 +10,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { In, IsNull, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
+import {
+  describeAllowedEmailDomains,
+  isInstitutionalEmail,
+} from '../common/utils/email-domain.util';
 import { RequestContext } from '../common/utils/request-context.util';
 import { RbacService } from '../rbac/rbac.service';
 import { User } from '../users/entities/user.entity';
@@ -188,7 +192,7 @@ export class AuthService {
     }
 
     const email = (decoded.email ?? '').trim().toLowerCase();
-    if (!email || !email.endsWith('@utt.edu.mx')) {
+    if (!email || !isInstitutionalEmail(email)) {
       await this.audit.record({
         eventTypeCode: 'auth.login_failed',
         sourceIp: ctx.ip,
@@ -197,7 +201,7 @@ export class AuthService {
         payload: { reason: 'invalid_domain' },
       });
       throw new ForbiddenException(
-        'Solo se aceptan correos institucionales @utt.edu.mx',
+        `Solo se aceptan correos institucionales (${describeAllowedEmailDomains()})`,
       );
     }
 
