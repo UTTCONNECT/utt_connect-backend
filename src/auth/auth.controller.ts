@@ -37,8 +37,9 @@ export class AuthController {
   @HttpCode(204)
   async logout(
     @CurrentUser('sub') userId: string,
+    @CurrentUser('jti') jti: string,
     @Req() request: Request,
   ): Promise<void> {
-    await this.authService.logout(userId, getRequestContext(request));
+    await this.authService.logout(userId, jti, getRequestContext(request));
   }
 }
