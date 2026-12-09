@@ -45,10 +45,7 @@ describe('SessionsService', () => {
       ),
     };
 
-    service = new SessionsService(
-      dataSource as never,
-      config as never,
-    );
+    service = new SessionsService(dataSource as never, config as never);
   });
 
   it('crea una sesión cuando hay menos de dos activas', async () => {
@@ -66,8 +63,10 @@ describe('SessionsService', () => {
         sourceIp: '127.0.0.1',
         userAgent: 'jest',
         expiresAt,
-        jti: expect.any(String),
       }),
+    );
+    expect(session.jti).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     );
     expect(manager.save).toHaveBeenCalled();
   });
@@ -85,8 +84,13 @@ describe('SessionsService', () => {
     repository.count.mockResolvedValueOnce(1);
 
     await expect(service.isActive('jti-1', 'user-1')).resolves.toBe(true);
-    expect(repository.count).toHaveBeenCalledWith({
-      where: expect.objectContaining({ jti: 'jti-1', userId: 'user-1' }),
+    expect(repository.count).toHaveBeenCalled();
+    const countCalls = repository.count.mock.calls as unknown as Array<
+      [{ where: { jti: string; userId: string } }]
+    >;
+    expect(countCalls[0][0].where).toMatchObject({
+      jti: 'jti-1',
+      userId: 'user-1',
     });
   });
 
@@ -100,12 +104,13 @@ describe('SessionsService', () => {
   it('revoca la sesión al cerrar sesión', async () => {
     await service.revoke('jti-1');
 
-    expect(repository.update).toHaveBeenCalledWith(
-      { jti: 'jti-1', revokedAt: expect.anything() },
-      expect.objectContaining({
-        revokedAt: expect.any(Date),
-        revokedReason: 'logout',
-      }),
-    );
+    expect(repository.update).toHaveBeenCalled();
+    const updateCall = repository.update.mock.calls[0] as [
+      Record<string, unknown>,
+      Record<string, unknown>,
+    ];
+    expect(updateCall[0]).toMatchObject({ jti: 'jti-1' });
+    expect(updateCall[1]).toMatchObject({ revokedReason: 'logout' });
+    expect(updateCall[1].revokedAt).toBeInstanceOf(Date);
   });
 });
