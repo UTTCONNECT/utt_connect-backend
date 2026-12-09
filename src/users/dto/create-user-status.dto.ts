@@ -8,6 +8,6 @@ export class CreateUserStatusDto {
 
   @IsString()
   @IsNotEmpty()
-  @MaxLength(255) 
+  @MaxLength(255)
   description: string;
 }

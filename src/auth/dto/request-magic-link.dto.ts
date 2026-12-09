@@ -2,7 +2,7 @@ import { Transform } from 'class-transformer';
 import { IsEmail, Matches } from 'class-validator';
 
 export class RequestMagicLinkDto {
-  @Transform(({ value }) =>
+  @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsEmail({}, { message: 'El correo no tiene un formato válido' })

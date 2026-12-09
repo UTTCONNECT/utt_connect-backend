@@ -11,7 +11,7 @@ import {
 } from 'class-validator';
 
 export class CreateAuditEventDto {
-  @Transform(({ value }) =>
+  @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsString()
@@ -36,7 +36,7 @@ export class CreateAuditEventDto {
   correlationId?: string;
 
   @IsOptional()
-  @Transform(({ value }) =>
+  @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
   @IsString()
@@ -44,7 +44,7 @@ export class CreateAuditEventDto {
   resourceType?: string;
 
   @IsOptional()
-  @Transform(({ value }) =>
+  @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
   @IsString()
