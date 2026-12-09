@@ -8,6 +8,7 @@ describe('UsersService', () => {
     save: jest.Mock;
     softDelete: jest.Mock;
     createQueryBuilder: jest.Mock;
+    create: jest.Mock;
   };
   let rbac: {
     getAuthorization: jest.Mock;
@@ -20,6 +21,7 @@ describe('UsersService', () => {
       save: jest.fn(),
       softDelete: jest.fn(),
       createQueryBuilder: jest.fn(),
+      create: jest.fn((value: unknown) => value),
     };
     rbac = {
       getAuthorization: jest
@@ -90,5 +92,35 @@ describe('UsersService', () => {
       roles: ['lector'],
       permissions: [],
     });
+  });
+
+  it('crea cuentas pendientes de verificación', async () => {
+    users.findOneBy.mockResolvedValueOnce(null);
+    users.save.mockImplementationOnce((value: unknown) => value);
+
+    const result = await service.create(
+      {
+        email: 'nuevo@utt.edu.mx',
+        displayName: 'Nuevo Gestor',
+      },
+      'admin-1',
+    );
+
+    expect(result.email).toBe('nuevo@utt.edu.mx');
+    expect(result.statusCode).toBe('pending');
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventTypeCode: 'user.created',
+        actorUserId: 'admin-1',
+      }),
+    );
+  });
+
+  it('rechaza correos duplicados al crear cuentas', async () => {
+    users.findOneBy.mockResolvedValueOnce({ id: 'user-4' });
+
+    await expect(
+      service.create({ email: 'duplicado@utt.edu.mx' }, 'admin-1'),
+    ).rejects.toThrow('ya existe');
   });
 });
