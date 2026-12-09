@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,8 +9,12 @@ import { Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { PaginatedResult } from '../common/interfaces/paginated-result.interface';
 import { RbacService } from '../rbac/rbac.service';
+import { CreateUserDto } from './dto/create-user.dto';
 import { QueryUsersDto } from './dto/query-users.dto';
-import { UpdateUserStatusDto } from './dto/update-user-status.dto';
+import {
+  UpdateUserStatusDto,
+  USER_STATUSES,
+} from './dto/update-user-status.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './entities/user.entity';
 
@@ -40,6 +45,47 @@ export class UsersService {
     const user = await this.findById(id);
     const { roles, permissions } = await this.rbac.getAuthorization(user.id);
     return { user, roles, permissions };
+  }
+
+  async create(dto: CreateUserDto, actorId: string): Promise<User> {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.users.findOneBy({ email });
+    if (existing) {
+      throw new ConflictException(`El usuario ${email} ya existe`);
+    }
+
+    const statusCode = dto.statusCode ?? 'pending';
+    if (!USER_STATUSES.includes(statusCode as never)) {
+      throw new BadRequestException(
+        `Estado inválido. Valores permitidos: ${USER_STATUSES.join(', ')}`,
+      );
+    }
+
+    if (statusCode === 'active') {
+      throw new BadRequestException(
+        'La cuenta se activa automáticamente cuando el usuario verifica su correo.',
+      );
+    }
+
+    const user = await this.users.save(
+      this.users.create({
+        email,
+        displayName: dto.displayName ?? null,
+        statusCode,
+      }),
+    );
+
+    await this.audit.record({
+      eventTypeCode: 'user.created',
+      actorUserId: actorId,
+      subjectUserId: user.id,
+      resourceType: 'user',
+      resourceId: user.id,
+      succeeded: true,
+      payload: { email: user.email, statusCode: user.statusCode },
+    });
+
+    return user;
   }
 
   async findAll(query: QueryUsersDto): Promise<PaginatedResult<User>> {
