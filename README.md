@@ -80,6 +80,7 @@ estado) sin una base de datos real.
 | `POST` | `/auth/logout` | Registrar cierre de sesión |
 | `GET/PATCH` | `/users/me` | Perfil propio |
 | `GET` | `/users` | Listar usuarios (admin) |
+| `POST` | `/users` | Pre-registrar cuenta institucional (admin) |
 | `PATCH` | `/users/:id/status` | Cambiar estado (admin) |
 | `DELETE` | `/users/:id` | Baja lógica (admin) |
 | `GET` | `/rbac/roles`, `/rbac/permissions` | Catálogos RBAC |
@@ -96,6 +97,7 @@ estado) sin una base de datos real.
 | `POST` | `/chat/conversations` | Iniciar chat con un departamento |
 | `GET/POST` | `/chat/conversations/:id/messages` | Leer/enviar mensajes |
 | `POST` | `/chat/conversations/:id/read` | Marcar como leído |
+| `POST` | `/uploads` | Subir adjunto de chat (máx. 10 MB, autenticado) |
 | `GET` | `/audit/events` | Consultar auditoría (admin) |
 
 WebSocket: namespace `/chat`, token en `auth.token` o cabecera
