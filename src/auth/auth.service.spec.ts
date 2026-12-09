@@ -1,4 +1,8 @@
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
 
 // firebase-admin/auth depende de jose (ESM) y no puede cargarse desde Jest
 // en modo CommonJS. La unidad bajo prueba no necesita el SDK real.
@@ -43,6 +47,7 @@ describe('AuthService', () => {
   };
   let audit: { record: jest.Mock };
   let jwt: { signAsync: jest.Mock };
+  let sessions: { create: jest.Mock; revoke: jest.Mock };
   let configValues: Record<string, unknown>;
   let config: { get: jest.Mock };
 
@@ -88,6 +93,10 @@ describe('AuthService', () => {
     };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
     jwt = { signAsync: jest.fn().mockResolvedValue('jwt-token') };
+    sessions = {
+      create: jest.fn().mockResolvedValue({ id: 'session-1', jti: 'jti-1' }),
+      revoke: jest.fn().mockResolvedValue(undefined),
+    };
     configValues = {
       'app.magicLinkTtlMinutes': 15,
       'app.frontendUrl': 'http://localhost:4200',
@@ -108,6 +117,7 @@ describe('AuthService', () => {
       audit as never,
       jwt as never,
       config as never,
+      sessions as never,
     );
   });
 
@@ -246,10 +256,55 @@ describe('AuthService', () => {
       expect.objectContaining({
         sub: 'user-1',
         email: 'alumno@utt.edu.mx',
+        jti: 'jti-1',
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ eventTypeCode: 'auth.login_succeeded' }),
+    );
+  });
+
+  it('rechaza el tercer inicio de sesión activo sin expulsar las anteriores', async () => {
+    firebase.verifyIdToken.mockResolvedValueOnce({
+      email: 'alumno@utt.edu.mx',
+      email_verified: true,
+      uid: 'uid-1',
+      name: 'Alumno',
+    });
+    const user = {
+      id: 'user-1',
+      email: 'alumno@utt.edu.mx',
+      displayName: 'Alumno',
+      statusCode: 'active',
+      emailVerifiedAt: new Date(),
+      lastLoginAt: null,
+    };
+    users.findOneBy.mockResolvedValueOnce(user);
+    users.save.mockResolvedValueOnce(user);
+    sessions.create.mockRejectedValueOnce(
+      new ConflictException('Límite de 2 sesiones activas alcanzado.'),
+    );
+
+    await expect(
+      service.verify({ idToken: 'token' }, context),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(jwt.signAsync).not.toHaveBeenCalled();
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventTypeCode: 'auth.login_failed',
+        succeeded: false,
+        payload: { reason: 'session_limit_reached' },
+      }),
+    );
+  });
+
+  it('revoca la sesión actual al cerrar sesión', async () => {
+    await service.logout('user-1', 'jti-1', context);
+
+    expect(sessions.revoke).toHaveBeenCalledWith('jti-1', 'logout');
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ eventTypeCode: 'auth.logout' }),
     );
   });
 
