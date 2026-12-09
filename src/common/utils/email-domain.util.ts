@@ -13,9 +13,7 @@ export const DEFAULT_ALLOWED_EMAIL_DOMAINS = [
 export function getAllowedEmailDomains(): string[] {
   const raw = process.env.ALLOWED_EMAIL_DOMAINS;
   const source =
-    raw && raw.trim() !== ''
-      ? raw
-      : DEFAULT_ALLOWED_EMAIL_DOMAINS.join(',');
+    raw && raw.trim() !== '' ? raw : DEFAULT_ALLOWED_EMAIL_DOMAINS.join(',');
 
   return source
     .split(',')
