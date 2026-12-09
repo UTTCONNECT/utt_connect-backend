@@ -46,5 +46,16 @@ export function validateEnvironment(
     throw new Error('JWT_SECRET debe tener al menos 32 caracteres.');
   }
 
+  const maxActiveSessions = Number(config.MAX_ACTIVE_SESSIONS ?? 2);
+  if (
+    !Number.isInteger(maxActiveSessions) ||
+    maxActiveSessions < 1 ||
+    maxActiveSessions > 10
+  ) {
+    throw new Error(
+      'MAX_ACTIVE_SESSIONS debe ser un entero entre 1 y 10 (ADR-001 fija 2).',
+    );
+  }
+
   return config;
 }
