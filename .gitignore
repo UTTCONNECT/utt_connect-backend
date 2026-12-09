@@ -3,6 +3,9 @@
 /node_modules
 /build
 
+# Archivos subidos por usuarios
+/uploads
+
 # Logs
 logs
 *.log
