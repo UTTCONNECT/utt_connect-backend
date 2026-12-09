@@ -33,6 +33,7 @@ Variables principales:
 | `FRONTEND_URL` | URL del frontend para el enlace de continuación |
 | `MAGIC_LINK_TTL_MINUTES` | Vigencia del enlace (10–15 minutos, ADR-001) |
 | `ALLOWED_EMAIL_DOMAINS` | Dominios institucionales permitidos, separados por coma y sin `@` (por defecto `uttcampus.edu.mx,utt.edu.mx`) |
+| `MAX_ACTIVE_SESSIONS` | Sesiones concurrentes por usuario (por defecto `2`; el tercer inicio de sesión se rechaza) |
 
 > El anteproyecto menciona `@utt.edu.mx` y `@uttcampus.edu.mx` sin confirmar
 > el dominio oficial. Mientras se define, la API acepta ambos; para restringir
@@ -77,7 +78,7 @@ estado) sin una base de datos real.
 | `POST` | `/auth/magic-link` | Solicitar enlace mágico (público) |
 | `POST` | `/auth/verify` | Verificar ID token de Firebase y emitir JWT |
 | `GET` | `/auth/me` | Datos y permisos del usuario autenticado |
-| `POST` | `/auth/logout` | Registrar cierre de sesión |
+| `POST` | `/auth/logout` | Cierra la sesión actual y revoca su JWT |
 | `GET/PATCH` | `/users/me` | Perfil propio |
 | `GET` | `/users` | Listar usuarios (admin) |
 | `PATCH` | `/users/:id/status` | Cambiar estado (admin) |
@@ -105,9 +106,19 @@ WebSocket: namespace `/chat`, token en `auth.token` o cabecera
 ## Seguridad
 
 - `JwtAuthGuard` protege todas las rutas salvo las marcadas con `@Public()`.
+- Cada JWT incluye un `jti` asociado a una fila de `user_sessions`; el guard
+  rechaza tokens cuya sesión fue revocada (logout) o expiró.
 - `PermissionsGuard` valida permisos `modulo.accion` contra la base de datos.
 - `ThrottlerGuard` limita la tasa global; los endpoints de autenticación
   tienen límites más estrictos.
 - Los errores de auditoría nunca interrumpen el flujo principal: se
   registran en el log.
 - Ningún secreto se versiona; `.env` está ignorado por Git.
+
+### Sesiones concurrentes
+
+Conforme a ADR-001 se permiten como máximo `MAX_ACTIVE_SESSIONS` (2) sesiones
+activas por usuario. `POST /auth/verify` crea la sesión y, si ya hay dos
+vigentes, responde **409 Conflict** con el mensaje
+`Límite de 2 sesiones activas alcanzado.` Las sesiones existentes no se
+expulsan. `POST /auth/logout` revoca solo la sesión del token usado.
