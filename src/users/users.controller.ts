@@ -7,10 +7,12 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
 } from '@nestjs/common';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
+import { CreateUserDto } from './dto/create-user.dto';
 import { QueryUsersDto } from './dto/query-users.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -34,6 +36,12 @@ export class UsersController {
   @RequirePermissions('usuarios.gestionar')
   findAll(@Query() query: QueryUsersDto) {
     return this.usersService.findAll(query);
+  }
+
+  @Post()
+  @RequirePermissions('usuarios.gestionar')
+  create(@Body() dto: CreateUserDto, @CurrentUser('sub') actorId: string) {
+    return this.usersService.create(dto, actorId);
   }
 
   @Get(':id')
