@@ -26,6 +26,11 @@ export const configuration = () => ({
     frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:4200',
     magicLinkTtlMinutes: Number(process.env.MAGIC_LINK_TTL_MINUTES ?? 15),
   },
+
+  auth: {
+    // ADR-001: máximo de sesiones concurrentes por usuario.
+    maxActiveSessions: Number(process.env.MAX_ACTIVE_SESSIONS ?? 2),
+  },
 });
 
 export default configuration;
