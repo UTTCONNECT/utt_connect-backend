@@ -7,6 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
+import { SessionsService } from '../../auth/sessions.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { AuthenticatedUser } from '../interfaces/authenticated-user.interface';
 
@@ -15,6 +16,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwtService: JwtService,
     private readonly reflector: Reflector,
+    private readonly sessions: SessionsService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -37,12 +39,23 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Falta el token de acceso');
     }
 
+    let payload: AuthenticatedUser;
     try {
-      request.user =
-        await this.jwtService.verifyAsync<AuthenticatedUser>(token);
-      return true;
+      payload = await this.jwtService.verifyAsync<AuthenticatedUser>(token);
     } catch {
       throw new UnauthorizedException('Token inválido o expirado');
     }
+
+    if (
+      !payload.jti ||
+      !(await this.sessions.isActive(payload.jti, payload.sub))
+    ) {
+      throw new UnauthorizedException(
+        'La sesión no está activa (cerrada o expirada)',
+      );
+    }
+
+    request.user = payload;
+    return true;
   }
 }
