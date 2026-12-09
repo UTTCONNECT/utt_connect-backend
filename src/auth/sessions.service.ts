@@ -1,12 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
-import {
-  DataSource,
-  IsNull,
-  MoreThan,
-  Repository,
-} from 'typeorm';
+import { DataSource, IsNull, MoreThan, Repository } from 'typeorm';
 import { RequestContext } from '../common/utils/request-context.util';
 import { UserSession } from './entities/user-session.entity';
 
