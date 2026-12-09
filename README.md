@@ -32,6 +32,11 @@ Variables principales:
 | `FIREBASE_WEB_API_KEY` | Clave web para enviar el correo del enlace mágico |
 | `FRONTEND_URL` | URL del frontend para el enlace de continuación |
 | `MAGIC_LINK_TTL_MINUTES` | Vigencia del enlace (10–15 minutos, ADR-001) |
+| `ALLOWED_EMAIL_DOMAINS` | Dominios institucionales permitidos, separados por coma y sin `@` (por defecto `uttcampus.edu.mx,utt.edu.mx`) |
+
+> El anteproyecto menciona `@utt.edu.mx` y `@uttcampus.edu.mx` sin confirmar
+> el dominio oficial. Mientras se define, la API acepta ambos; para restringir
+> el acceso basta con ajustar `ALLOWED_EMAIL_DOMAINS` (sin recompilar).
 
 ## Base de datos
 
