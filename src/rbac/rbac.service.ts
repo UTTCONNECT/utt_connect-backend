@@ -8,7 +8,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
+import { PaginatedResult } from '../common/interfaces/paginated-result.interface';
 import { User } from '../users/entities/user.entity';
+import { QueryRbacDto } from './dto/query-rbac.dto';
 import { CreatePermissionDto } from './entities/dtos/create-permission.dto';
 import { CreateRoleDto } from './entities/dtos/create-role.dto';
 import { CreateUserRoleDto } from './entities/dtos/create-user-role.dto';
@@ -32,6 +34,14 @@ export interface UserRoleDetail {
   id: string;
   code: string;
   name: string;
+  grantedAt: Date;
+  expiresAt: Date | null;
+}
+
+export interface RoleUserAssignment {
+  userId: string;
+  email: string;
+  displayName: string | null;
   grantedAt: Date;
   expiresAt: Date | null;
 }
@@ -98,6 +108,33 @@ export class RbacService {
 
   listRoles(): Promise<Role[]> {
     return this.roles.find({ order: { code: 'ASC' } });
+  }
+
+  async searchRoles(query: QueryRbacDto): Promise<PaginatedResult<Role>> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+
+    const qb = this.roles.createQueryBuilder('role');
+
+    if (query.search) {
+      qb.where('(role.code ILIKE :search OR role.name ILIKE :search)', {
+        search: `%${query.search}%`,
+      });
+    }
+
+    const [data, total] = await qb
+      .orderBy('role.code', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+    };
   }
 
   findRoleByCode(code: string): Promise<Role | null> {
@@ -196,6 +233,36 @@ export class RbacService {
     return this.permissions.find({ order: { code: 'ASC' } });
   }
 
+  async searchPermissions(
+    query: QueryRbacDto,
+  ): Promise<PaginatedResult<Permission>> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+
+    const qb = this.permissions.createQueryBuilder('permission');
+
+    if (query.search) {
+      qb.where(
+        '(permission.code ILIKE :search OR permission.description ILIKE :search)',
+        { search: `%${query.search}%` },
+      );
+    }
+
+    const [data, total] = await qb
+      .orderBy('permission.code', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+    };
+  }
+
   async findPermission(id: string): Promise<Permission> {
     const permission = await this.permissions.findOneBy({ id });
     if (!permission) {
@@ -280,6 +347,20 @@ export class RbacService {
       )
       .orderBy('permission.code', 'ASC')
       .getMany();
+  }
+
+  async listRoleUsers(roleId: string): Promise<RoleUserAssignment[]> {
+    await this.findRole(roleId);
+
+    return this.dataSource.query<RoleUserAssignment[]>(
+      `SELECT u.id AS "userId", u.email, u.display_name AS "displayName",
+              ur.granted_at AS "grantedAt", ur.expires_at AS "expiresAt"
+         FROM user_roles ur
+         JOIN users u ON u.id = ur.user_id
+        WHERE ur.role_id = $1
+        ORDER BY u.email`,
+      [roleId],
+    );
   }
 
   async setRolePermissions(
