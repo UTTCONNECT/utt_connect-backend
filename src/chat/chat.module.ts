@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditModule } from '../audit/audit.module';
+import { AuthModule } from '../auth/auth.module';
 import { DepartmentsModule } from '../departments/departments.module';
 import { Department } from '../departments/entities/department.entity';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -23,6 +24,7 @@ import { Message } from './entities/message.entity';
       User,
     ]),
     AuditModule,
+    AuthModule,
     DepartmentsModule,
     NotificationsModule,
     RbacModule,
