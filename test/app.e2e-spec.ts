@@ -15,6 +15,7 @@ import { AppController } from './../src/app.controller';
 import { AppService } from './../src/app.service';
 import { AuthController } from './../src/auth/auth.controller';
 import { AuthService } from './../src/auth/auth.service';
+import { SessionsService } from './../src/auth/sessions.service';
 import { JwtAuthGuard } from './../src/common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './../src/common/guards/permissions.guard';
 import { HealthController } from './../src/health/health.controller';
@@ -57,6 +58,10 @@ describe('API (e2e)', () => {
         {
           provide: DataSource,
           useValue: { query: jest.fn().mockResolvedValue([{ ok: 1 }]) },
+        },
+        {
+          provide: SessionsService,
+          useValue: { isActive: jest.fn().mockResolvedValue(true) },
         },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: PermissionsGuard },
