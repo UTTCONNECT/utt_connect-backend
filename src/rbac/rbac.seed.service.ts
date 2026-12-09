@@ -10,9 +10,7 @@ import { Role } from './entities/role.entity';
 
 export interface RbacSeedResult {
   permissionsCreated: number;
-  permissionsUpdated: number;
   rolesCreated: number;
-  rolesUpdated: number;
   assignmentsCreated: number;
 }
 
@@ -53,9 +51,7 @@ export class RbacSeedService implements OnApplicationBootstrap {
 
       const result: RbacSeedResult = {
         permissionsCreated: 0,
-        permissionsUpdated: 0,
         rolesCreated: 0,
-        rolesUpdated: 0,
         assignmentsCreated: 0,
       };
 
@@ -74,10 +70,6 @@ export class RbacSeedService implements OnApplicationBootstrap {
             }),
           );
           result.permissionsCreated += 1;
-        } else if (permission.description !== definition.description) {
-          permission.description = definition.description;
-          permission = await permissionsRepo.save(permission);
-          result.permissionsUpdated += 1;
         }
 
         permissionsByCode.set(definition.code, permission);
@@ -96,16 +88,6 @@ export class RbacSeedService implements OnApplicationBootstrap {
             }),
           );
           result.rolesCreated += 1;
-        } else if (
-          !role.isSystem ||
-          role.name !== definition.name ||
-          role.description !== definition.description
-        ) {
-          role.isSystem = true;
-          role.name = definition.name;
-          role.description = definition.description;
-          role = await rolesRepo.save(role);
-          result.rolesUpdated += 1;
         }
 
         for (const permissionCode of definition.permissions) {
