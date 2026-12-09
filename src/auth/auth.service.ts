@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -10,6 +11,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { In, IsNull, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
+import { parseDurationToMs } from '../common/utils/duration.util';
 import {
   describeAllowedEmailDomains,
   isInstitutionalEmail,
@@ -22,8 +24,10 @@ import { VerifyMagicLinkDto } from './dto/verify-magic-link.dto';
 import { IdentityProvider } from './entities/identity-provider.entity';
 import { MagicLinkRequest } from './entities/magic-link-request.entity';
 import { UserIdentity } from './entities/user-identity.entity';
+import { UserSession } from './entities/user-session.entity';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import { FirebaseService } from './firebase.service';
+import { SessionsService } from './sessions.service';
 
 export interface AuthUser {
   id: string;
@@ -66,6 +70,7 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly sessions: SessionsService,
   ) {}
 
   async requestMagicLink(
@@ -349,11 +354,13 @@ export class AuthService {
     const permissions = await this.rbac.getEffectivePermissions(user.id);
     const expiresIn = this.config.get<string>('jwt.expiresIn') ?? '1h';
 
+    const session = await this.createSession(user.id, ctx, expiresIn);
+
     const accessToken = await this.jwt.signAsync({
       sub: user.id,
       email: user.email,
       roles,
-      jti: randomUUID(),
+      jti: session.jti,
     });
 
     await this.audit.record({
@@ -392,7 +399,13 @@ export class AuthService {
     return { user: this.toAuthUser(user), roles, permissions };
   }
 
-  async logout(userId: string, ctx: RequestContext): Promise<void> {
+  async logout(
+    userId: string,
+    jti: string,
+    ctx: RequestContext,
+  ): Promise<void> {
+    await this.sessions.revoke(jti, 'logout');
+
     await this.audit.record({
       eventTypeCode: 'auth.logout',
       actorUserId: userId,
@@ -401,6 +414,37 @@ export class AuthService {
       userAgent: ctx.userAgent,
       succeeded: true,
     });
+  }
+
+  /**
+   * Crea la sesión del usuario aplicando el límite de sesiones concurrentes.
+   * Si se alcanza el límite, registra el intento fallido y propaga el 409.
+   */
+  private async createSession(
+    userId: string,
+    ctx: RequestContext,
+    expiresIn: string,
+  ): Promise<UserSession> {
+    try {
+      return await this.sessions.create(
+        userId,
+        ctx,
+        new Date(Date.now() + parseDurationToMs(expiresIn)),
+      );
+    } catch (error) {
+      if (error instanceof ConflictException) {
+        await this.audit.record({
+          eventTypeCode: 'auth.login_failed',
+          actorUserId: userId,
+          subjectUserId: userId,
+          sourceIp: ctx.ip,
+          userAgent: ctx.userAgent,
+          succeeded: false,
+          payload: { reason: 'session_limit_reached' },
+        });
+      }
+      throw error;
+    }
   }
 
   private toAuthUser(user: User): AuthUser {
