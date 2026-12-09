@@ -11,7 +11,9 @@ import { AuthService } from './auth.service';
 import { IdentityProvider } from './entities/identity-provider.entity';
 import { MagicLinkRequest } from './entities/magic-link-request.entity';
 import { UserIdentity } from './entities/user-identity.entity';
+import { UserSession } from './entities/user-session.entity';
 import { FirebaseService } from './firebase.service';
+import { SessionsService } from './sessions.service';
 
 @Module({
   imports: [
@@ -20,6 +22,7 @@ import { FirebaseService } from './firebase.service';
       UserIdentity,
       IdentityProvider,
       MagicLinkRequest,
+      UserSession,
     ]),
     AuditModule,
     RbacModule,
@@ -36,7 +39,7 @@ import { FirebaseService } from './firebase.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, FirebaseService],
-  exports: [AuthService, FirebaseService],
+  providers: [AuthService, FirebaseService, SessionsService],
+  exports: [AuthService, FirebaseService, SessionsService],
 })
 export class AuthModule {}
