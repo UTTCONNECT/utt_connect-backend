@@ -141,15 +141,13 @@ describe('RbacSeedService', () => {
 
     expect(result).toEqual({
       permissionsCreated: 0,
-      permissionsUpdated: 0,
       rolesCreated: 0,
-      rolesUpdated: 0,
       assignmentsCreated: 0,
     });
     expect(rolePermissionsRepo.insert).not.toHaveBeenCalled();
   });
 
-  it('actualiza descripciones y roles desalineados', async () => {
+  it('respeta los permisos y roles ya existentes', async () => {
     const { service, permissionsRepo, rolesRepo, rolePermissionsRepo } =
       buildService();
 
@@ -183,8 +181,13 @@ describe('RbacSeedService', () => {
 
     const result = await service.seed();
 
-    expect(result.permissionsUpdated).toBe(RBAC_PERMISSION_DEFINITIONS.length);
-    expect(result.rolesUpdated).toBe(RBAC_ROLE_DEFINITIONS.length);
+    expect(result).toEqual({
+      permissionsCreated: 0,
+      rolesCreated: 0,
+      assignmentsCreated: 0,
+    });
+    expect(permissionsRepo.save).not.toHaveBeenCalled();
+    expect(rolesRepo.save).not.toHaveBeenCalled();
   });
 
   it('no interrumpe el arranque si la siembra falla', async () => {
