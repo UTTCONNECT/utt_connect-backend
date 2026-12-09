@@ -8,7 +8,7 @@ export class CreateMagicLinkStatusDto {
 
   @IsString()
   @IsNotEmpty()
-  @MaxLength(255) 
+  @MaxLength(255)
   description: string;
 
   @IsBoolean()

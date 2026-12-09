@@ -1,14 +1,9 @@
 import { Transform } from 'class-transformer';
-import {
-  IsNotEmpty,
-  IsString,
-  MaxLength,
-  Matches,
-} from 'class-validator';
+import { IsNotEmpty, IsString, MaxLength, Matches } from 'class-validator';
 
 export class CreatePermissionDto {
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsString()
   @IsNotEmpty()
@@ -16,8 +11,8 @@ export class CreatePermissionDto {
   @Matches(/^[a-z][a-z0-9_.:-]{2,127}$/)
   code!: string;
 
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
   )
   @IsString()
   @IsNotEmpty()
