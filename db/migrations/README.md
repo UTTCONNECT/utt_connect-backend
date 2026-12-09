@@ -13,6 +13,7 @@ Después se aplican, en orden, las migraciones de este directorio:
 5. `005_announcements.sql`
 6. `006_chat.sql`
 7. `007_notifications.sql`
+8. `008_user_sessions.sql`
 
 ## Aplicar
 
@@ -32,11 +33,12 @@ psql -h localhost -U postgres -d utt_connect \
 ```
 
 Las migraciones `003` en adelante son idempotentes en su mayoría
-(`ON CONFLICT DO NOTHING`); las migraciones `004`–`007` crean tablas y
+(`ON CONFLICT DO NOTHING`); las migraciones `004`–`008` crean tablas y
 deben ejecutarse una sola vez sobre una base limpia.
 
-## Pendiente
+## Sesiones concurrentes
 
-- `sessions` / tabla de sesiones concurrentes (RF-11). El ADR-001 lo deja
-  explícitamente pendiente porque requiere almacenamiento de sesiones
-  (tabla `user_sessions` o Redis).
+`008_user_sessions.sql` implementa RF-11: cada JWT se asocia a una fila de
+`user_sessions` y se permiten como máximo dos sesiones activas por usuario.
+El tercer inicio de sesión se rechaza con **409 Conflict** (ADR-001); no se
+expulsa la sesión más antigua.
