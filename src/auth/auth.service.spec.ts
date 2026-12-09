@@ -174,6 +174,51 @@ describe('AuthService', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
+  it('acepta correos del dominio @uttcampus.edu.mx', async () => {
+    firebase.verifyIdToken.mockResolvedValueOnce({
+      email: 'alumno@uttcampus.edu.mx',
+      email_verified: true,
+      uid: 'uid-campus',
+    });
+    users.findOneBy.mockResolvedValueOnce({
+      id: 'user-2',
+      email: 'alumno@uttcampus.edu.mx',
+      displayName: 'Alumno',
+      statusCode: 'active',
+      emailVerifiedAt: new Date(),
+      lastLoginAt: null,
+    });
+    users.save.mockImplementationOnce((value: unknown) => value);
+
+    const result = await service.verify({ idToken: 'token' }, context);
+
+    expect(result.accessToken).toBe('jwt-token');
+    expect(result.user.email).toBe('alumno@uttcampus.edu.mx');
+  });
+
+  it('respeta los dominios configurados en ALLOWED_EMAIL_DOMAINS', async () => {
+    const original = process.env.ALLOWED_EMAIL_DOMAINS;
+    process.env.ALLOWED_EMAIL_DOMAINS = 'utt.edu.mx';
+
+    try {
+      firebase.verifyIdToken.mockResolvedValueOnce({
+        email: 'alumno@uttcampus.edu.mx',
+        email_verified: true,
+        uid: 'uid-campus',
+      });
+
+      await expect(
+        service.verify({ idToken: 'token' }, context),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    } finally {
+      if (original === undefined) {
+        delete process.env.ALLOWED_EMAIL_DOMAINS;
+      } else {
+        process.env.ALLOWED_EMAIL_DOMAINS = original;
+      }
+    }
+  });
+
   it('emite un JWT al verificar un correo institucional', async () => {
     firebase.verifyIdToken.mockResolvedValueOnce({
       email: 'alumno@utt.edu.mx',
