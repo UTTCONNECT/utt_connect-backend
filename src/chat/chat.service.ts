@@ -208,18 +208,35 @@ export class ChatService {
     userId: string,
     conversationId: string,
     query: QueryMessagesDto,
-  ): Promise<PaginatedResult<Message>> {
+  ): Promise<PaginatedResult<any>> {
     await this.assertMembership(userId, conversationId);
 
     const page = query.page ?? 1;
     const limit = query.limit ?? 30;
 
-    const [data, total] = await this.messages.findAndCount({
-      where: { conversationId, deletedAt: IsNull() },
-      order: { createdAt: 'DESC' },
-      skip: (page - 1) * limit,
-      take: limit,
-    });
+    const qb = this.messages.createQueryBuilder('m')
+      .leftJoin('users', 'u', 'u.id = m.sender_user_id')
+      .select([
+        'm.id AS id',
+        'm.conversation_id AS "conversationId"',
+        'm.sender_user_id AS "senderUserId"',
+        'm.body AS body',
+        'm.attachments AS attachments',
+        'm.created_at AS "createdAt"',
+        'm.edited_at AS "editedAt"',
+        'u.display_name AS "senderDisplayName"',
+        'u.email AS "senderEmail"',
+      ])
+      .where('m.conversation_id = :conversationId', { conversationId })
+      .andWhere('m.deleted_at IS NULL')
+      .orderBy('m.created_at', 'DESC')
+      .offset((page - 1) * limit)
+      .limit(limit);
+
+    const [data, total] = await Promise.all([
+      qb.getRawMany(),
+      this.messages.count({ where: { conversationId, deletedAt: IsNull() } as any }),
+    ]);
 
     return {
       data,
