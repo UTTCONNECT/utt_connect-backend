@@ -103,9 +103,12 @@ export class ChatGateway implements OnGatewayConnection {
 
       this.server
         .to(`conversation:${payload.conversationId}`)
-        .emit('chat:message', message);
+        .emit('chat:message', {
+          ...message,
+          senderEmail: user.email,
+        });
 
-      return { ok: true, message };
+      return { ok: true, message: { ...message, senderEmail: user.email } };
     } catch (error) {
       this.logger.warn(
         `No se pudo enviar el mensaje: ${this.messageOf(error)}`,

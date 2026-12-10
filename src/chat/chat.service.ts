@@ -25,6 +25,10 @@ export interface ConversationView {
   departmentName: string | null;
   title: string | null;
   createdBy: string;
+  createdByName: string | null;
+  createdByEmail: string | null;
+  assignedTo: string | null;
+  assignedToName: string | null;
   createdAt: Date;
   updatedAt: Date;
   lastMessage: string | null;
@@ -125,6 +129,10 @@ export class ChatService {
               d.name AS "departmentName",
               c.title,
               c.created_by AS "createdBy",
+              creator.display_name AS "createdByName",
+              creator.email AS "createdByEmail",
+              c.assigned_to AS "assignedTo",
+              assignee.display_name AS "assignedToName",
               c.created_at AS "createdAt",
               c.updated_at AS "updatedAt",
               (SELECT m.body
@@ -147,6 +155,8 @@ export class ChatService {
                 AS "unread"
          FROM chat_conversations c
          LEFT JOIN departments d ON d.id = c.department_id
+         LEFT JOIN users creator ON creator.id = c.created_by
+         LEFT JOIN users assignee ON assignee.id = c.assigned_to
          LEFT JOIN chat_conversation_members cm
                 ON cm.conversation_id = c.id AND cm.user_id = $1
         WHERE c.archived_at IS NULL
@@ -180,6 +190,10 @@ export class ChatService {
               d.name AS "departmentName",
               c.title,
               c.created_by AS "createdBy",
+              creator.display_name AS "createdByName",
+              creator.email AS "createdByEmail",
+              c.assigned_to AS "assignedTo",
+              assignee.display_name AS "assignedToName",
               c.created_at AS "createdAt",
               c.updated_at AS "updatedAt",
               (SELECT m.body
@@ -197,6 +211,8 @@ export class ChatService {
               0 AS "unread"
          FROM chat_conversations c
          LEFT JOIN departments d ON d.id = c.department_id
+         LEFT JOIN users creator ON creator.id = c.created_by
+         LEFT JOIN users assignee ON assignee.id = c.assigned_to
         WHERE c.id = $1`,
       [conversationId],
     );
@@ -253,6 +269,39 @@ export class ChatService {
     dto: SendMessageDto,
   ): Promise<Message> {
     const conversation = await this.assertMembership(userId, conversationId);
+
+    // Solo el gestor responsable puede responder. El primer gestor que
+    // contesta toma la conversación; los demás quedan en solo lectura.
+    const isManager = conversation.departmentId
+      ? await this.departmentsService.isManager(
+          userId,
+          conversation.departmentId,
+        )
+      : false;
+
+    if (isManager && conversation.createdBy !== userId) {
+      if (!conversation.assignedTo) {
+        const claim = await this.conversations
+          .createQueryBuilder()
+          .update(Conversation)
+          .set({ assignedTo: userId })
+          .where('id = :id', { id: conversationId })
+          .andWhere('assigned_to IS NULL')
+          .execute();
+
+        if (!claim.affected) {
+          throw new ForbiddenException(
+            'Esta conversación ya está siendo atendida por otro gestor',
+          );
+        }
+
+        conversation.assignedTo = userId;
+      } else if (conversation.assignedTo !== userId) {
+        throw new ForbiddenException(
+          'Esta conversación está siendo atendida por otro gestor',
+        );
+      }
+    }
 
     const message = await this.messages.save(
       this.messages.create({
