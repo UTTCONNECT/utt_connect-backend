@@ -19,6 +19,8 @@ import { SessionsService } from './../src/auth/sessions.service';
 import { JwtAuthGuard } from './../src/common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './../src/common/guards/permissions.guard';
 import { HealthController } from './../src/health/health.controller';
+import { MetricsController } from './../src/metrics/metrics.controller';
+import { MetricsService } from './../src/metrics/metrics.service';
 import { RbacService } from './../src/rbac/rbac.service';
 
 describe('API (e2e)', () => {
@@ -46,10 +48,11 @@ describe('API (e2e)', () => {
         JwtModule.register({ secret: 'test-secret-for-e2e' }),
         ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
       ],
-      controllers: [AppController, HealthController, AuthController],
+      controllers: [AppController, HealthController, AuthController, MetricsController],
       providers: [
         AppService,
         Reflector,
+        MetricsService,
         { provide: AuthService, useValue: authService },
         {
           provide: SessionsService,
@@ -102,6 +105,16 @@ describe('API (e2e)', () => {
     expect(response.body).toEqual(
       expect.objectContaining({ status: 'ok', database: 'up' }),
     );
+  });
+
+  it('GET /metrics expone métricas de Prometheus', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/metrics')
+      .expect(200);
+
+    expect(response.headers['content-type']).toContain('text/plain');
+    expect(response.text).toContain('http_requests_total');
+    expect(response.text).toContain('process_cpu_seconds_total');
   });
 
   it('GET /auth/me exige autenticación', async () => {
