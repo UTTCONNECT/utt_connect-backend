@@ -17,8 +17,12 @@ export type RbacRoleCode =
 
 export const RBAC_PERMISSION_CODES = {
   ANNOUNCEMENTS_CREATE: 'avisos.crear',
+  ANNOUNCEMENTS_EDIT_OWN: 'avisos.editar.propios',
+  ANNOUNCEMENTS_DELETE_OWN: 'avisos.eliminar.propios',
   ANNOUNCEMENTS_MODERATE: 'avisos.moderar',
   CHAT_START: 'chat.iniciar',
+  CHAT_RESPOND: 'chat.responder',
+  CHAT_ARCHIVE: 'chat.archivar',
   DEPARTMENTS_MANAGE: 'departamentos.gestionar',
   USERS_MANAGE: 'usuarios.gestionar',
   AUDIT_VIEW: 'auditoria.ver',
@@ -46,12 +50,28 @@ export const RBAC_PERMISSION_DEFINITIONS: readonly RbacPermissionDefinition[] =
       description: 'Crear avisos institucionales',
     },
     {
+      code: RBAC_PERMISSION_CODES.ANNOUNCEMENTS_EDIT_OWN,
+      description: 'Editar los avisos creados por el propio usuario',
+    },
+    {
+      code: RBAC_PERMISSION_CODES.ANNOUNCEMENTS_DELETE_OWN,
+      description: 'Eliminar los avisos creados por el propio usuario',
+    },
+    {
       code: RBAC_PERMISSION_CODES.ANNOUNCEMENTS_MODERATE,
       description: 'Moderar cualquier aviso institucional',
     },
     {
       code: RBAC_PERMISSION_CODES.CHAT_START,
       description: 'Iniciar conversaciones de chat',
+    },
+    {
+      code: RBAC_PERMISSION_CODES.CHAT_RESPOND,
+      description: 'Responder conversaciones de chat',
+    },
+    {
+      code: RBAC_PERMISSION_CODES.CHAT_ARCHIVE,
+      description: 'Archivar conversaciones de chat',
     },
     {
       code: RBAC_PERMISSION_CODES.DEPARTMENTS_MANAGE,
@@ -86,7 +106,11 @@ export const RBAC_ROLE_DEFINITIONS: readonly RbacRoleDefinition[] = [
       'Gestor de departamento: publica avisos y atiende conversaciones.',
     permissions: [
       RBAC_PERMISSION_CODES.ANNOUNCEMENTS_CREATE,
+      RBAC_PERMISSION_CODES.ANNOUNCEMENTS_EDIT_OWN,
+      RBAC_PERMISSION_CODES.ANNOUNCEMENTS_DELETE_OWN,
       RBAC_PERMISSION_CODES.CHAT_START,
+      RBAC_PERMISSION_CODES.CHAT_RESPOND,
+      RBAC_PERMISSION_CODES.CHAT_ARCHIVE,
     ],
   },
   {
