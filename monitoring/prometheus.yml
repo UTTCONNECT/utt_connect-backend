@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: utt-connect-backend
+    scheme: https
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - utt-connect-backend.fly.dev:443
+    # Si configuras METRICS_TOKEN en Fly.io, habilita el siguiente bloque:
+    # authorization:
+    #   type: Bearer
+    #   credentials: "tu-token-de-metricas"
