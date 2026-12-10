@@ -109,15 +109,28 @@ export class AuthService {
       payload: { email: dto.email },
     });
 
+    let devLink: string | undefined;
     try {
-      const devLink = await this.firebase.generateSignInLink(
-        dto.email,
-        continueUrl,
-      );
-      const emailSent = await this.firebase.sendSignInEmail(
-        dto.email,
-        continueUrl,
-      );
+      devLink = await this.firebase.generateSignInLink(dto.email, continueUrl);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      await this.links.update(request.id, {
+        statusCode: 'failed',
+        failureCode: 'FIREBASE_LINK_FAILED',
+        failureDetail: detail.slice(0, 500),
+      });
+      this.logger.error(`No se pudo generar el enlace mágico para ${dto.email}`, error instanceof Error ? error.stack : undefined);
+      throw new Error('No se pudo generar el enlace de acceso. Intenta de nuevo.');
+    }
+
+    let emailSent = false;
+    try {
+      emailSent = await this.firebase.sendSignInEmail(dto.email, continueUrl);
+    } catch (error) {
+      this.logger.warn(`No se pudo enviar correo mágico a ${dto.email}; se usará devLink. ${error instanceof Error ? error.message : String(error)}`);
+    }
+
+    try {
 
       await this.links.update(request.id, {
         statusCode: 'sent',
@@ -140,11 +153,10 @@ export class AuthService {
         payload: { emailSent },
       });
 
-      const isProduction = this.config.get<string>('nodeEnv') === 'production';
       return {
         correlationId,
         expiresAt: request.expiresAt,
-        ...(isProduction ? {} : { devLink }),
+        ...(devLink ? { devLink } : {}),
       };
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
