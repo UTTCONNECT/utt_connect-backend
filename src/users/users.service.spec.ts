@@ -10,6 +10,12 @@ describe('UsersService', () => {
     createQueryBuilder: jest.Mock;
     create: jest.Mock;
   };
+  let departmentManagers: {
+    findOneBy: jest.Mock;
+    save: jest.Mock;
+    create: jest.Mock;
+    delete: jest.Mock;
+  };
   let rbac: {
     getAuthorization: jest.Mock;
   };
@@ -28,9 +34,20 @@ describe('UsersService', () => {
         .fn()
         .mockResolvedValue({ roles: ['lector'], permissions: [] }),
     };
+    departmentManagers = {
+      findOneBy: jest.fn(),
+      save: jest.fn(),
+      create: jest.fn((value: unknown) => value),
+      delete: jest.fn(),
+    };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
 
-    service = new UsersService(users as never, rbac as never, audit as never);
+    service = new UsersService(
+      users as never,
+      departmentManagers as never,
+      rbac as never,
+      audit as never,
+    );
   });
 
   it('no permite suspender la propia cuenta', async () => {

@@ -15,6 +15,7 @@ import { AppController } from './../src/app.controller';
 import { AppService } from './../src/app.service';
 import { AuthController } from './../src/auth/auth.controller';
 import { AuthService } from './../src/auth/auth.service';
+import { SessionsService } from './../src/auth/sessions.service';
 import { JwtAuthGuard } from './../src/common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './../src/common/guards/permissions.guard';
 import { HealthController } from './../src/health/health.controller';
@@ -50,6 +51,10 @@ describe('API (e2e)', () => {
         AppService,
         Reflector,
         { provide: AuthService, useValue: authService },
+        {
+          provide: SessionsService,
+          useValue: { isActive: jest.fn().mockResolvedValue(true) },
+        },
         {
           provide: RbacService,
           useValue: { getEffectivePermissions: jest.fn() },
@@ -106,10 +111,22 @@ describe('API (e2e)', () => {
   it('POST /auth/magic-link rechaza correos no institucionales', async () => {
     await request(app.getHttpServer())
       .post('/auth/magic-link')
-      .send({ email: 'alguien@gmail.com' })
+      .send({ email: 'alguien@hotmail.com' })
       .expect(400);
 
     expect(authService.requestMagicLink).not.toHaveBeenCalled();
+  });
+
+  it('POST /auth/magic-link acepta correos @gmail.com', async () => {
+    await request(app.getHttpServer())
+      .post('/auth/magic-link')
+      .send({ email: 'demo@gmail.com' })
+      .expect(202);
+
+    expect(authService.requestMagicLink).toHaveBeenCalledWith(
+      { email: 'demo@gmail.com' },
+      expect.anything(),
+    );
   });
 
   it('POST /auth/magic-link rechaza campos no permitidos', async () => {

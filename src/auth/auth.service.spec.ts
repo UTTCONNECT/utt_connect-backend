@@ -16,6 +16,7 @@ describe('AuthService', () => {
   let service: AuthService;
   let users: {
     findOneBy: jest.Mock;
+    findOne: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
   };
@@ -40,6 +41,7 @@ describe('AuthService', () => {
     sendSignInEmail: jest.Mock;
     verifyIdToken: jest.Mock;
   };
+  let mail: { sendMagicLink: jest.Mock; isConfigured: jest.Mock };
   let rbac: {
     ensureDefaultRole: jest.Mock;
     getEffectivePermissions: jest.Mock;
@@ -56,6 +58,7 @@ describe('AuthService', () => {
   beforeEach(() => {
     users = {
       findOneBy: jest.fn(),
+      findOne: jest.fn().mockResolvedValue(null),
       create: jest.fn((value: unknown) => value),
       save: jest.fn(),
     };
@@ -82,6 +85,10 @@ describe('AuthService', () => {
       generateSignInLink: jest.fn(),
       sendSignInEmail: jest.fn(),
       verifyIdToken: jest.fn(),
+    };
+    mail = {
+      sendMagicLink: jest.fn().mockResolvedValue(true),
+      isConfigured: jest.fn().mockReturnValue(true),
     };
     rbac = {
       ensureDefaultRole: jest.fn().mockResolvedValue(['lector']),
@@ -113,6 +120,7 @@ describe('AuthService', () => {
       providers as never,
       links as never,
       firebase as never,
+      mail as never,
       rbac as never,
       audit as never,
       jwt as never,
@@ -127,21 +135,18 @@ describe('AuthService', () => {
       id: 'link-1',
       expiresAt,
     });
-    firebase.generateSignInLink.mockResolvedValueOnce(
-      'https://dev-link.example',
-    );
-    firebase.sendSignInEmail.mockResolvedValueOnce(true);
+    mail.sendMagicLink.mockResolvedValueOnce(false);
 
     const result = await service.requestMagicLink(
       { email: 'alumno@utt.edu.mx' },
       context,
     );
 
-    expect(result.devLink).toBe('https://dev-link.example');
+    expect(result.devLink).toBeDefined();
     expect(result.correlationId).toEqual(expect.any(String));
     expect(links.update).toHaveBeenCalledWith(
       'link-1',
-      expect.objectContaining({ statusCode: 'sent' }),
+      expect.objectContaining({ statusCode: 'requested' }),
     );
   });
 
