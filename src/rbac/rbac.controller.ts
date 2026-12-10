@@ -9,9 +9,12 @@ import {
   Patch,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
+import { RBAC_PERMISSION_CODES } from './constants/rbac.constants';
+import { QueryRbacDto } from './dto/query-rbac.dto';
 import { SetRolePermissionsDto } from './dto/set-role-permissions.dto';
 import { CreatePermissionDto } from './entities/dtos/create-permission.dto';
 import { CreateRoleDto } from './entities/dtos/create-role.dto';
@@ -27,6 +30,11 @@ export class RbacController {
   @Get('roles')
   listRoles() {
     return this.rbacService.listRoles();
+  }
+
+  @Get('roles/search')
+  searchRoles(@Query() query: QueryRbacDto) {
+    return this.rbacService.searchRoles(query);
   }
 
   @Get('roles/:id')
@@ -65,6 +73,12 @@ export class RbacController {
     return this.rbacService.listRolePermissions(id);
   }
 
+  @Get('roles/:id/users')
+  @RequirePermissions(RBAC_PERMISSION_CODES.USERS_MANAGE)
+  listRoleUsers(@Param('id', ParseUUIDPipe) id: string) {
+    return this.rbacService.listRoleUsers(id);
+  }
+
   @Put('roles/:id/permissions')
   @RequirePermissions('usuarios.gestionar')
   setRolePermissions(
@@ -78,6 +92,11 @@ export class RbacController {
   @Get('permissions')
   listPermissions() {
     return this.rbacService.listPermissions();
+  }
+
+  @Get('permissions/search')
+  searchPermissions(@Query() query: QueryRbacDto) {
+    return this.rbacService.searchPermissions(query);
   }
 
   @Post('permissions')
@@ -137,6 +156,11 @@ export class RbacController {
 
   @Get('users/:userId/authorization')
   getAuthorization(@Param('userId', ParseUUIDPipe) userId: string) {
+    return this.rbacService.getAuthorization(userId);
+  }
+
+  @Get('users/:userId/access')
+  getAccess(@Param('userId', ParseUUIDPipe) userId: string) {
     return this.rbacService.getAuthorization(userId);
   }
 }

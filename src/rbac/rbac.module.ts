@@ -6,7 +6,9 @@ import { Permission } from './entities/permission.entity';
 import { RolePermission } from './entities/role-permission.entity';
 import { Role } from './entities/role.entity';
 import { UserRole } from './entities/user-role.entity';
+import { RolesGuard } from './guards/roles.guard';
 import { RbacController } from './rbac.controller';
+import { RbacSeedService } from './rbac.seed.service';
 import { RbacService } from './rbac.service';
 
 @Global()
@@ -22,7 +24,7 @@ import { RbacService } from './rbac.service';
     AuditModule,
   ],
   controllers: [RbacController],
-  providers: [RbacService],
-  exports: [RbacService],
+  providers: [RbacService, RbacSeedService, RolesGuard],
+  exports: [RbacService, RbacSeedService, RolesGuard],
 })
 export class RbacModule {}
