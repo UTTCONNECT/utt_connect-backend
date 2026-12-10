@@ -20,6 +20,7 @@ export const configuration = () => ({
     projectId: process.env.FIREBASE_PROJECT_ID ?? '',
     authEmulatorHost: process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '',
     webApiKey: process.env.FIREBASE_WEB_API_KEY ?? '',
+    serviceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '',
   },
 
   app: {

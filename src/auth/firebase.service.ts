@@ -1,11 +1,11 @@
-import {
+﻿import {
   Injectable,
   Logger,
   OnModuleInit,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { App, getApps, initializeApp } from 'firebase-admin/app';
+import { App, cert, getApps, initializeApp } from 'firebase-admin/app';
 import { DecodedIdToken, getAuth } from 'firebase-admin/auth';
 
 @Injectable()
@@ -40,7 +40,20 @@ export class FirebaseService implements OnModuleInit {
     }
 
     const existing = getApps();
-    this.app = existing.length > 0 ? existing[0] : initializeApp({ projectId });
+    if (existing.length > 0) {
+      this.app = existing[0];
+      return this.app;
+    }
+
+    const serviceAccountJson = this.config.get<string>('firebase.serviceAccountJson');
+    if (serviceAccountJson) {
+      const credentials = JSON.parse(serviceAccountJson) as Parameters<typeof cert>[0];
+      this.app = initializeApp({ projectId, credential: cert(credentials) });
+      return this.app;
+    }
+
+    // Sin emulador ni JSON: usa ADC (GOOGLE_APPLICATION_CREDENTIALS / entorno GCP).
+    this.app = initializeApp({ projectId });
     return this.app;
   }
 
