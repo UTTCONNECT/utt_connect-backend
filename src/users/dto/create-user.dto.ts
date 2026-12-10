@@ -1,20 +1,13 @@
 import { Transform } from 'class-transformer';
-import {
-  IsEmail,
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsInstitutionalEmail } from '../../common/validators/is-institutional-email.decorator';
 
 export class CreateUserDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsEmail({}, { message: 'El correo no tiene un formato válido' })
-  @Matches(/@utt\.edu\.mx$/i, {
-    message: 'Solo se aceptan correos institucionales @utt.edu.mx',
-  })
+  @IsInstitutionalEmail()
   email: string;
 
   @IsOptional()
