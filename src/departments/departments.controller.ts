@@ -29,6 +29,12 @@ export class DepartmentsController {
     return this.departmentsService.findAll(query);
   }
 
+  @Get('mine')
+  @RequirePermissions('avisos.crear')
+  findMine(@CurrentUser('sub') userId: string) {
+    return this.departmentsService.findMine(userId);
+  }
+
   @Public()
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {

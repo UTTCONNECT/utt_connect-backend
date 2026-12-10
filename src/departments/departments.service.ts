@@ -66,6 +66,16 @@ export class DepartmentsService {
     return department;
   }
 
+  async findMine(userId: string) {
+    const ids = await this.getManagedDepartmentIds(userId);
+    if (ids.length === 0) return [];
+    return this.departments
+      .createQueryBuilder('d')
+      .where('d.id IN (:...ids)', { ids })
+      .orderBy('d.name', 'ASC')
+      .getMany();
+  }
+
   async findAll(
     query: QueryDepartmentsDto,
   ): Promise<PaginatedResult<Department>> {
