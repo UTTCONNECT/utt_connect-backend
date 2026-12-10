@@ -9,8 +9,8 @@ import {
 } from 'class-validator';
 
 export class CreateRoleDto {
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsString()
   @IsNotEmpty()
@@ -18,16 +18,16 @@ export class CreateRoleDto {
   @Matches(/^[a-z][a-z0-9_.-]{1,63}$/)
   code!: string;
 
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
   )
   @IsString()
   @IsNotEmpty()
   @MaxLength(120)
   name!: string;
 
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
   )
   @IsOptional()
   @IsString()
