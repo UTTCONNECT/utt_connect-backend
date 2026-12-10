@@ -28,6 +28,14 @@ export class AuthController {
     return this.authService.verify(dto, getRequestContext(request));
   }
 
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('dev-login')
+  @HttpCode(200)
+  devLogin(@Body() body: { email: string; correlationId: string }, @Req() request: Request) {
+    return this.authService.devLogin(body.email, body.correlationId, getRequestContext(request));
+  }
+
   @Get('me')
   me(@CurrentUser('sub') userId: string) {
     return this.authService.me(userId);

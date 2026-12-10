@@ -413,6 +413,62 @@ export class AuthService {
     };
   }
 
+  async devLogin(email: string, correlationId: string, ctx: RequestContext) {
+    const normalized = email.trim().toLowerCase();
+    if (!isInstitutionalEmail(normalized)) {
+      throw new UnauthorizedException('Correo no permitido');
+    }
+    const link = await this.links.findOne({ where: { correlationId } as any });
+    if (!link || String((link as any).email).toLowerCase() !== normalized) {
+      throw new UnauthorizedException('Enlace inválido');
+    }
+    if (new Date((link as any).expiresAt).getTime() < Date.now()) {
+      throw new UnauthorizedException('El enlace expiró');
+    }
+
+    let user = await this.users.findOne({ where: { email: normalized as any } as any });
+    const now = new Date();
+    if (!user) {
+      user = await this.users.save(
+        this.users.create({
+          email: normalized,
+          displayName: null,
+          statusCode: 'active',
+          emailVerifiedAt: now,
+          lastLoginAt: now,
+        } as any) as any,
+      ) as any;
+    } else {
+      (user as any).emailVerifiedAt = (user as any).emailVerifiedAt ?? now;
+      if ((user as any).statusCode === 'pending') (user as any).statusCode = 'active';
+      (user as any).lastLoginAt = now;
+      user = await this.users.save(user as any);
+    }
+
+    await this.links.update((link as any).id, { statusCode: 'consumed', consumedAt: now } as any);
+
+    const roles = await this.rbac.ensureDefaultRole((user as any).id);
+    const permissions = await this.rbac.getEffectivePermissions((user as any).id);
+    const expiresIn = this.config.get<string>('jwt.expiresIn') ?? '1h';
+    const session = await this.createSession((user as any).id, ctx, expiresIn);
+
+    const accessToken = await this.jwt.signAsync({
+      sub: (user as any).id,
+      email: (user as any).email,
+      roles,
+      jti: (session as any).jti,
+    });
+
+    return {
+      accessToken,
+      tokenType: 'Bearer',
+      expiresIn,
+      user: this.toAuthUser(user as any),
+      roles,
+      permissions,
+    };
+  }
+
   async me(userId: string): Promise<{
     user: AuthUser;
     roles: string[];
