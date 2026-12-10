@@ -1,5 +1,5 @@
-import { Transform } from 'class-transformer';
-import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
+﻿import { Transform } from 'class-transformer';
+import { IsEmail, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { IsInstitutionalEmail } from '../../common/validators/is-institutional-email.decorator';
 
 export class CreateUserDto {
@@ -19,4 +19,12 @@ export class CreateUserDto {
   @IsString()
   @MaxLength(32)
   statusCode?: string;
+
+  @IsOptional()
+  @IsString()
+  roleCode?: string;
+
+  @IsOptional()
+  @IsUUID()
+  departmentId?: string;
 }
