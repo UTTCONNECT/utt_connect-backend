@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+﻿import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import type { JwtSignOptions } from '@nestjs/jwt';
@@ -13,6 +13,7 @@ import { MagicLinkRequest } from './entities/magic-link-request.entity';
 import { UserIdentity } from './entities/user-identity.entity';
 import { UserSession } from './entities/user-session.entity';
 import { FirebaseService } from './firebase.service';
+import { MailService } from './mail.service';
 import { SessionsService } from './sessions.service';
 
 @Module({
@@ -39,7 +40,7 @@ import { SessionsService } from './sessions.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, FirebaseService, SessionsService],
+  providers: [AuthService, FirebaseService, MailService, SessionsService],
   exports: [AuthService, FirebaseService, SessionsService],
 })
 export class AuthModule {}

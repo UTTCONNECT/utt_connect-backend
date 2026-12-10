@@ -1,4 +1,4 @@
-export const configuration = () => ({
+﻿export const configuration = () => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: Number(process.env.PORT ?? 3000),
 
@@ -21,6 +21,15 @@ export const configuration = () => ({
     authEmulatorHost: process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '',
     webApiKey: process.env.FIREBASE_WEB_API_KEY ?? '',
     serviceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? '',
+  },
+
+  mail: {
+    host: process.env.SMTP_HOST ?? '',
+    port: Number(process.env.SMTP_PORT ?? 587),
+    secure: process.env.SMTP_SECURE === 'true',
+    user: process.env.SMTP_USER ?? '',
+    pass: process.env.SMTP_PASS ?? '',
+    from: process.env.MAIL_FROM ?? 'UTT Connect <no-reply@uttconnect.local>',
   },
 
   app: {

@@ -8,7 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { In, IsNull, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { parseDurationToMs } from '../common/utils/duration.util';
@@ -27,6 +27,7 @@ import { UserIdentity } from './entities/user-identity.entity';
 import { UserSession } from './entities/user-session.entity';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import { FirebaseService } from './firebase.service';
+import { MailService } from './mail.service';
 import { SessionsService } from './sessions.service';
 
 export interface AuthUser {
@@ -66,6 +67,7 @@ export class AuthService {
     @InjectRepository(MagicLinkRequest)
     private readonly links: Repository<MagicLinkRequest>,
     private readonly firebase: FirebaseService,
+    private readonly mail: MailService,
     private readonly rbac: RbacService,
     private readonly audit: AuditService,
     private readonly jwt: JwtService,
@@ -80,136 +82,171 @@ export class AuthService {
     const correlationId = randomUUID();
     const ttl = this.config.get<number>('app.magicLinkTtlMinutes') ?? 15;
     const frontendUrl = this.config.get<string>('app.frontendUrl');
-    const continueUrl = `${frontendUrl}/auth/callback?correlationId=${correlationId}`;
-    const existingUser = await this.users.findOneBy({ email: dto.email });
+    const token = randomBytes(32).toString('hex');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const callbackLink = `${frontendUrl}/auth/callback?token=${encodeURIComponent(token)}&correlationId=${encodeURIComponent(correlationId)}&email=${encodeURIComponent(dto.email)}`;
 
-    const request = await this.links.save(
+    const existingUser = await this.users.findOne({ where: { email: dto.email as any } as any });
+
+    const request: any = await this.links.save(
       this.links.create({
-        userId: existingUser?.id ?? null,
+        userId: (existingUser as any)?.id ?? null,
         email: dto.email,
         statusCode: 'requested',
         correlationId,
-        continueUrl,
+        continueUrl: callbackLink,
+        tokenHash,
         requestedIp: ctx.ip,
         userAgent: ctx.userAgent,
         expiresAt: new Date(Date.now() + ttl * 60_000),
-        metadata: {},
-      }),
+        metadata: { transport: 'native' },
+      } as any),
     );
 
     await this.audit.record({
       eventTypeCode: 'auth.magic_link_requested',
-      actorUserId: existingUser?.id ?? null,
-      subjectUserId: existingUser?.id ?? null,
+      actorUserId: (existingUser as any)?.id ?? null,
+      subjectUserId: (existingUser as any)?.id ?? null,
       magicLinkRequestId: request.id,
       correlationId,
       sourceIp: ctx.ip,
       userAgent: ctx.userAgent,
       succeeded: true,
-      payload: { email: dto.email },
-    });
-
-    let devLink: string | undefined;
-    try {
-      devLink = await this.firebase.generateSignInLink(dto.email, continueUrl);
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      await this.links.update(request.id, {
-        statusCode: 'failed',
-        failureCode: 'FIREBASE_LINK_FAILED',
-        failureDetail: detail.slice(0, 500),
-      });
-      this.logger.error(`No se pudo generar el enlace mágico para ${dto.email}`, error instanceof Error ? error.stack : undefined);
-      throw new Error('No se pudo generar el enlace de acceso. Intenta de nuevo.');
-    }
+      payload: { email: dto.email, transport: 'native' },
+    } as any);
 
     let emailSent = false;
     try {
-      emailSent = await this.firebase.sendSignInEmail(dto.email, continueUrl);
+      emailSent = await this.mail.sendMagicLink(dto.email, callbackLink);
     } catch (error) {
-      this.logger.warn(`No se pudo enviar correo mágico a ${dto.email}; se usará devLink. ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(`No se pudo enviar correo mágico a ${dto.email}: ${error instanceof Error ? error.message : String(error)}`);
     }
 
-    try {
+    await this.links.update(request.id, {
+      statusCode: emailSent ? 'sent' : 'requested',
+      sentAt: emailSent ? new Date() : null,
+      failureCode: emailSent ? null : (this.mail.isConfigured() ? 'MAIL_SEND_FAILED' : null),
+      failureDetail: null,
+      metadata: { emailSent, transport: emailSent ? 'smtp' : 'dev-link' },
+    } as any);
 
-      await this.links.update(request.id, {
-        statusCode: 'sent',
-        sentAt: new Date(),
-        metadata: {
-          emailSent,
-          transport: emailSent ? 'firebase-email' : 'dev-link',
-        },
-      });
+    await this.audit.record({
+      eventTypeCode: 'auth.magic_link_sent',
+      actorUserId: (existingUser as any)?.id ?? null,
+      subjectUserId: (existingUser as any)?.id ?? null,
+      magicLinkRequestId: request.id,
+      correlationId,
+      sourceIp: ctx.ip,
+      userAgent: ctx.userAgent,
+      succeeded: true,
+      payload: { emailSent, transport: emailSent ? 'smtp' : 'dev-link' },
+    } as any);
 
-      await this.audit.record({
-        eventTypeCode: 'auth.magic_link_sent',
-        actorUserId: existingUser?.id ?? null,
-        subjectUserId: existingUser?.id ?? null,
-        magicLinkRequestId: request.id,
-        correlationId,
-        sourceIp: ctx.ip,
-        userAgent: ctx.userAgent,
-        succeeded: true,
-        payload: { emailSent },
-      });
-
-      // Link directo al callback del frontend (evita que Firebase action handler consuma el oobCode).
-      let callbackLink = devLink;
-      try {
-        const u = new URL(devLink);
-        const oobCode = u.searchParams.get('oobCode');
-        const apiKey = u.searchParams.get('apiKey');
-        if (oobCode) {
-          const cb = new URL(`${this.config.get<string>('app.frontendUrl')}/auth/callback`);
-          cb.searchParams.set('oobCode', oobCode);
-          if (apiKey) cb.searchParams.set('apiKey', apiKey);
-          cb.searchParams.set('email', dto.email);
-          cb.searchParams.set('correlationId', correlationId);
-          callbackLink = cb.toString();
-        }
-      } catch {}
-
-      return {
-        correlationId,
-        expiresAt: request.expiresAt,
-        ...(callbackLink ? { devLink: callbackLink } : {}),
-      };
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      await this.links.update(request.id, {
-        statusCode: 'failed',
-        failureCode: 'FIREBASE_SEND_FAILED',
-        failureDetail: detail.slice(0, 500),
-      });
-
-      await this.audit.record({
-        eventTypeCode: 'auth.magic_link_requested',
-        actorUserId: existingUser?.id ?? null,
-        subjectUserId: existingUser?.id ?? null,
-        magicLinkRequestId: request.id,
-        correlationId,
-        sourceIp: ctx.ip,
-        userAgent: ctx.userAgent,
-        succeeded: false,
-        payload: { reason: 'firebase_send_failed' },
-      });
-
-      this.logger.error(
-        `No se pudo generar el enlace mágico para ${dto.email}`,
-        detail,
-      );
-
-      // Se responde 202 igualmente para no revelar si el correo existe.
-      return { correlationId, expiresAt: request.expiresAt };
-    }
+    return {
+      correlationId,
+      expiresAt: (request as any).expiresAt,
+      // Se devuelve el link cuando no hay SMTP configurado (demo/desarrollo) o como respaldo.
+      ...(!emailSent ? { devLink: callbackLink } : {}),
+    };
   }
 
   async verify(
     dto: VerifyMagicLinkDto,
     ctx: RequestContext,
   ): Promise<AuthResult> {
-    const now = new Date();
+    // Flujo nativo (sin Firebase): token + correlationId + email
+    if (dto.token && dto.correlationId && dto.email) {
+      const email = dto.email.trim().toLowerCase();
+      if (!isInstitutionalEmail(email)) {
+        throw new ForbiddenException(`Solo se aceptan correos (${describeAllowedEmailDomains()})`);
+      }
+      const link = await this.links.findOne({ where: { correlationId: dto.correlationId } as any });
+      if (!link || String((link as any).email).toLowerCase() !== email) {
+        throw new UnauthorizedException('Enlace inválido');
+      }
+      if ((link as any).consumedAt) {
+        throw new UnauthorizedException('Este enlace ya fue utilizado. Solicita uno nuevo.');
+      }
+      if (new Date((link as any).expiresAt).getTime() < Date.now()) {
+        throw new UnauthorizedException('El enlace expiró. Solicita uno nuevo.');
+      }
+      const tokenHash = createHash('sha256').update(dto.token).digest('hex');
+      if (!link.tokenHash || link.tokenHash !== tokenHash) {
+        throw new UnauthorizedException('Enlace inválido o manipulado.');
+      }
 
+      const now = new Date();
+      let user = await this.users.findOne({ where: { email: email as any } as any });
+      if (!user) {
+        user = await this.users.save(
+          this.users.create({
+            email,
+            displayName: null,
+            statusCode: 'active',
+            emailVerifiedAt: now,
+            lastLoginAt: now,
+          } as any) as any,
+        ) as any;
+        await this.audit.record({
+          eventTypeCode: 'user.created',
+          actorUserId: (user as any).id,
+          subjectUserId: (user as any).id,
+          sourceIp: ctx.ip,
+          userAgent: ctx.userAgent,
+          succeeded: true,
+          payload: { email, provider: 'native_magic_link' },
+        } as any);
+      } else {
+        if ((user as any).statusCode === 'suspended' || (user as any).statusCode === 'disabled') {
+          throw new ForbiddenException('La cuenta está suspendida o deshabilitada. Contacta a administración.');
+        }
+        (user as any).emailVerifiedAt = (user as any).emailVerifiedAt ?? now;
+        if ((user as any).statusCode === 'pending') (user as any).statusCode = 'active';
+        (user as any).lastLoginAt = now;
+        user = await this.users.save(user as any) as any;
+      }
+
+      await this.links.update((link as any).id, { statusCode: 'consumed', consumedAt: now } as any);
+
+      const roles = await this.rbac.ensureDefaultRole((user as any).id);
+      const permissions = await this.rbac.getEffectivePermissions((user as any).id);
+      const expiresIn = this.config.get<string>('jwt.expiresIn') ?? '1h';
+      const session = await this.createSession((user as any).id, ctx, expiresIn);
+      const accessToken = await this.jwt.signAsync({
+        sub: (user as any).id,
+        email: (user as any).email,
+        roles,
+        jti: (session as any).jti,
+      } as any);
+
+      await this.audit.record({
+        eventTypeCode: 'auth.login_succeeded',
+        actorUserId: (user as any).id,
+        subjectUserId: (user as any).id,
+        magicLinkRequestId: (link as any).id,
+        correlationId: (link as any).correlationId,
+        sourceIp: ctx.ip,
+        userAgent: ctx.userAgent,
+        succeeded: true,
+        payload: { method: 'native_magic_link' },
+      } as any);
+
+      return {
+        accessToken,
+        tokenType: 'Bearer',
+        expiresIn,
+        user: this.toAuthUser(user as any),
+        roles,
+        permissions,
+      };
+    }
+
+    // Flujo legacy Firebase (idToken)
+    if (!dto.idToken) {
+      throw new UnauthorizedException('Faltan datos para verificar el enlace.');
+    }
+
+    const now = new Date();
     let decoded: DecodedIdToken;
     try {
       decoded = await this.firebase.verifyIdToken(dto.idToken);
@@ -220,194 +257,97 @@ export class AuthService {
         userAgent: ctx.userAgent,
         succeeded: false,
         payload: { reason: 'invalid_token' },
-      });
+      } as any);
       throw new UnauthorizedException('Token inválido o expirado');
     }
 
     const email = (decoded.email ?? '').trim().toLowerCase();
     if (!email || !isInstitutionalEmail(email)) {
-      await this.audit.record({
-        eventTypeCode: 'auth.login_failed',
-        sourceIp: ctx.ip,
-        userAgent: ctx.userAgent,
-        succeeded: false,
-        payload: { reason: 'invalid_domain' },
-      });
-      throw new ForbiddenException(
-        `Solo se aceptan correos institucionales (${describeAllowedEmailDomains()})`,
-      );
+      throw new ForbiddenException(`Solo se aceptan correos institucionales (${describeAllowedEmailDomains()})`);
     }
-
     if (!decoded.email_verified) {
-      await this.audit.record({
-        eventTypeCode: 'auth.login_failed',
-        actorUserId: null,
-        sourceIp: ctx.ip,
-        userAgent: ctx.userAgent,
-        succeeded: false,
-        payload: { reason: 'email_not_verified' },
-      });
       throw new ForbiddenException('El correo todavía no está verificado');
     }
 
     const provider =
-      (await this.providers.findOneBy({ code: 'firebase' })) ??
-      (await this.providers.save(
-        this.providers.create({
-          code: 'firebase',
-          description: 'Firebase Authentication',
-        }),
-      ));
+      (await this.providers.findOneBy({ code: 'firebase' } as any)) ??
+      (await this.providers.save(this.providers.create({ code: 'firebase', description: 'Firebase Authentication' } as any) as any));
 
-    const identity = await this.identities.findOneBy({
-      providerId: provider.id,
-      providerSubject: decoded.uid,
-    });
-
+    const identity = await this.identities.findOneBy({ providerId: (provider as any).id, providerSubject: decoded.uid } as any);
     let user =
-      (identity && (await this.users.findOneBy({ id: identity.userId }))) ||
-      (await this.users.findOneBy({ email }));
+      (identity && (await this.users.findOneBy({ id: (identity as any).userId } as any))) ||
+      (await this.users.findOneBy({ email } as any));
 
-    if (
-      user &&
-      (user.statusCode === 'suspended' || user.statusCode === 'disabled')
-    ) {
-      await this.audit.record({
-        eventTypeCode: 'auth.login_failed',
-        actorUserId: user.id,
-        subjectUserId: user.id,
-        sourceIp: ctx.ip,
-        userAgent: ctx.userAgent,
-        succeeded: false,
-        payload: { reason: 'account_not_active', status: user.statusCode },
-      });
-      throw new ForbiddenException(
-        'La cuenta está suspendida o deshabilitada. Contacta a administración.',
-      );
+    if (user && ((user as any).statusCode === 'suspended' || (user as any).statusCode === 'disabled')) {
+      throw new ForbiddenException('La cuenta está suspendida o deshabilitada. Contacta a administración.');
     }
 
-    const rawDisplayName: unknown = decoded.name;
-    const displayName =
-      typeof rawDisplayName === 'string' ? rawDisplayName : null;
+    const rawDisplayName: unknown = (decoded as any).name;
+    const displayName = typeof rawDisplayName === 'string' ? rawDisplayName : null;
 
     if (!user) {
-      user = await this.users.save(
-        this.users.create({
-          email,
-          displayName,
-          statusCode: 'active',
-          emailVerifiedAt: now,
-          lastLoginAt: now,
-        }),
-      );
-
-      await this.audit.record({
-        eventTypeCode: 'user.created',
-        actorUserId: user.id,
-        subjectUserId: user.id,
-        sourceIp: ctx.ip,
-        userAgent: ctx.userAgent,
-        succeeded: true,
-        payload: { email, provider: 'firebase' },
-      });
+      user = await this.users.save(this.users.create({ email, displayName, statusCode: 'active', emailVerifiedAt: now, lastLoginAt: now } as any) as any) as any;
     } else {
-      user.displayName = user.displayName ?? displayName;
-      user.statusCode =
-        user.statusCode === 'pending' ? 'active' : user.statusCode;
-      user.emailVerifiedAt = user.emailVerifiedAt ?? now;
-      user.lastLoginAt = now;
-      user = await this.users.save(user);
+      (user as any).displayName = (user as any).displayName ?? displayName;
+      (user as any).statusCode = (user as any).statusCode === 'pending' ? 'active' : (user as any).statusCode;
+      (user as any).emailVerifiedAt = (user as any).emailVerifiedAt ?? now;
+      (user as any).lastLoginAt = now;
+      user = await this.users.save(user as any) as any;
     }
 
     const userIdentity =
       identity ??
-      (await this.identities.findOneBy({
-        userId: user.id,
-        providerId: provider.id,
-      }));
+      (await this.identities.findOneBy({ userId: (user as any).id, providerId: (provider as any).id } as any));
 
     const claimsSnapshot = { ...decoded } as unknown as Record<string, unknown>;
-
     if (userIdentity) {
-      userIdentity.providerSubject = decoded.uid;
-      userIdentity.providerEmail = email;
-      userIdentity.claimsSnapshot = claimsSnapshot;
-      userIdentity.lastVerifiedAt = now;
-      await this.identities.save(userIdentity);
+      (userIdentity as any).providerSubject = decoded.uid;
+      (userIdentity as any).providerEmail = email;
+      (userIdentity as any).claimsSnapshot = claimsSnapshot;
+      (userIdentity as any).lastVerifiedAt = now;
+      await this.identities.save(userIdentity as any);
     } else {
-      await this.identities.save(
-        this.identities.create({
-          userId: user.id,
-          providerId: provider.id,
-          providerSubject: decoded.uid,
-          providerEmail: email,
-          claimsSnapshot,
-          lastVerifiedAt: now,
-        }),
-      );
+      await this.identities.save(this.identities.create({
+        userId: (user as any).id,
+        providerId: (provider as any).id,
+        providerSubject: decoded.uid,
+        providerEmail: email,
+        claimsSnapshot,
+        lastVerifiedAt: now,
+      } as any) as any);
     }
 
-    // Cierra la solicitud pendiente más reciente del correo.
     const pendingLink = await this.links.findOne({
-      where: {
-        email,
-        statusCode: In(['requested', 'sent']),
-        consumedAt: IsNull(),
-      },
-      order: { requestedAt: 'DESC' },
+      where: { email: email as any, statusCode: In(['requested', 'sent'] as any) } as any,
+      order: { requestedAt: 'DESC' } as any,
     });
-
-    if (pendingLink) {
-      if (pendingLink.expiresAt.getTime() > now.getTime()) {
-        await this.links.update(pendingLink.id, {
-          statusCode: 'consumed',
-          consumedAt: now,
-        });
-      } else {
-        await this.links.update(pendingLink.id, { statusCode: 'expired' });
-        await this.audit.record({
-          eventTypeCode: 'auth.link_expired',
-          actorUserId: user.id,
-          subjectUserId: user.id,
-          magicLinkRequestId: pendingLink.id,
-          correlationId: pendingLink.correlationId,
-          sourceIp: ctx.ip,
-          userAgent: ctx.userAgent,
-          succeeded: false,
-        });
-      }
+    if (pendingLink && !(pendingLink as any).consumedAt && new Date((pendingLink as any).expiresAt).getTime() > now.getTime()) {
+      await this.links.update((pendingLink as any).id, { statusCode: 'consumed', consumedAt: now, userId: (user as any).id } as any);
     }
 
-    const roles = await this.rbac.ensureDefaultRole(user.id);
-    const permissions = await this.rbac.getEffectivePermissions(user.id);
+    const roles = await this.rbac.ensureDefaultRole((user as any).id);
+    const permissions = await this.rbac.getEffectivePermissions((user as any).id);
     const expiresIn = this.config.get<string>('jwt.expiresIn') ?? '1h';
-
-    const session = await this.createSession(user.id, ctx, expiresIn);
-
-    const accessToken = await this.jwt.signAsync({
-      sub: user.id,
-      email: user.email,
-      roles,
-      jti: session.jti,
-    });
+    const session = await this.createSession((user as any).id, ctx, expiresIn);
+    const accessToken = await this.jwt.signAsync({ sub: (user as any).id, email: (user as any).email, roles, jti: (session as any).jti } as any);
 
     await this.audit.record({
       eventTypeCode: 'auth.login_succeeded',
-      actorUserId: user.id,
-      subjectUserId: user.id,
-      magicLinkRequestId: pendingLink?.id ?? null,
-      correlationId: pendingLink?.correlationId ?? randomUUID(),
+      actorUserId: (user as any).id,
+      subjectUserId: (user as any).id,
+      magicLinkRequestId: (pendingLink as any)?.id ?? null,
+      correlationId: (pendingLink as any)?.correlationId ?? randomUUID(),
       sourceIp: ctx.ip,
       userAgent: ctx.userAgent,
       succeeded: true,
       payload: { method: 'magic_link' },
-    });
+    } as any);
 
     return {
       accessToken,
       tokenType: 'Bearer',
       expiresIn,
-      user: this.toAuthUser(user),
+      user: this.toAuthUser(user as any),
       roles,
       permissions,
     };

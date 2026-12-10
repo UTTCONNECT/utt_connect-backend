@@ -1,4 +1,4 @@
-import {
+﻿import {
   Column,
   CreateDateColumn,
   Entity,
@@ -37,6 +37,9 @@ export class MagicLinkRequest {
 
   @Column({ name: 'client_nonce_hash', type: 'bytea', nullable: true })
   clientNonceHash: Buffer | null;
+
+  @Column({ name: 'token_hash', type: 'varchar', length: 128, nullable: true })
+  tokenHash: string | null;
 
   @Column({ name: 'requested_ip', type: 'inet', nullable: true })
   requestedIp: string | null;
