@@ -29,6 +29,7 @@ export interface ConversationView {
   createdByEmail: string | null;
   assignedTo: string | null;
   assignedToName: string | null;
+  assignedToEmail: string | null;
   createdAt: Date;
   updatedAt: Date;
   lastMessage: string | null;
@@ -133,6 +134,7 @@ export class ChatService {
               creator.email AS "createdByEmail",
               c.assigned_to AS "assignedTo",
               assignee.display_name AS "assignedToName",
+              assignee.email AS "assignedToEmail",
               c.created_at AS "createdAt",
               c.updated_at AS "updatedAt",
               (SELECT m.body
@@ -194,6 +196,7 @@ export class ChatService {
               creator.email AS "createdByEmail",
               c.assigned_to AS "assignedTo",
               assignee.display_name AS "assignedToName",
+              assignee.email AS "assignedToEmail",
               c.created_at AS "createdAt",
               c.updated_at AS "updatedAt",
               (SELECT m.body
