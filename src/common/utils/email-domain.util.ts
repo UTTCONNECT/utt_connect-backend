@@ -1,9 +1,8 @@
 ﻿/**
- * Dominios institucionales permitidos para magic link / acceso.
- *
- * Bloqueado intencionalmente a solo estos dos dominios.
+ * Dominios permitidos para magic link / acceso.
+ * Institucionales UTT + gmail (habilitado para demo).
  */
-export const ALLOWED_EMAIL_DOMAINS = ['uttcampus.edu.mx', 'utt.edu.mx'] as const;
+export const ALLOWED_EMAIL_DOMAINS = ['uttcampus.edu.mx', 'utt.edu.mx', 'gmail.com'] as const;
 
 export function getAllowedEmailDomains(): string[] {
   return [...ALLOWED_EMAIL_DOMAINS];
@@ -22,7 +21,7 @@ export function isInstitutionalEmail(email: string): boolean {
 }
 
 export function describeAllowedEmailDomains(): string {
-  return getAllowedEmailDomains()
-    .map((domain) => `@${domain}`)
-    .join(' y ');
+  const domains = getAllowedEmailDomains().map((domain) => `@${domain}`);
+  if (domains.length <= 1) return domains[0] ?? '';
+  return `${domains.slice(0, -1).join(', ')} o ${domains[domains.length - 1]}`;
 }

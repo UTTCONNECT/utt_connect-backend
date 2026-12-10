@@ -172,9 +172,9 @@ describe('AuthService', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('rechaza correos fuera del dominio institucional', async () => {
+  it('rechaza correos fuera de los dominios permitidos', async () => {
     firebase.verifyIdToken.mockResolvedValueOnce({
-      email: 'alguien@gmail.com',
+      email: 'alguien@hotmail.com',
       email_verified: true,
       uid: 'uid-1',
     });
@@ -208,7 +208,7 @@ describe('AuthService', () => {
 
   it('ignora ALLOWED_EMAIL_DOMAINS y solo acepta dominios institucionales permitidos', async () => {
     const original = process.env.ALLOWED_EMAIL_DOMAINS;
-    process.env.ALLOWED_EMAIL_DOMAINS = 'gmail.com';
+    process.env.ALLOWED_EMAIL_DOMAINS = 'hotmail.com';
 
     try {
       firebase.verifyIdToken.mockResolvedValueOnce({

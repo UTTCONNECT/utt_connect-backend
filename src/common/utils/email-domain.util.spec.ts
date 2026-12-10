@@ -16,28 +16,28 @@ describe('email-domain.util', () => {
     }
   });
 
-  it('usa solo los dominios institucionales permitidos (fijos)', () => {
+  it('usa solo los dominios permitidos (fijos)', () => {
     delete process.env.ALLOWED_EMAIL_DOMAINS;
 
     expect(getAllowedEmailDomains()).toEqual([...ALLOWED_EMAIL_DOMAINS]);
-    expect(getAllowedEmailDomains()).toEqual(['uttcampus.edu.mx', 'utt.edu.mx']);
+    expect(getAllowedEmailDomains()).toEqual(['uttcampus.edu.mx', 'utt.edu.mx', 'gmail.com']);
   });
 
-  it('acepta correos de ambos dominios institucionales', () => {
+  it('acepta correos permitidos', () => {
     expect(isInstitutionalEmail('alumno@uttcampus.edu.mx')).toBe(true);
     expect(isInstitutionalEmail('docente@utt.edu.mx')).toBe(true);
+    expect(isInstitutionalEmail('demo@gmail.com')).toBe(true);
   });
 
   it('ignora overrides por ALLOWED_EMAIL_DOMAINS (dominios bloqueados en código)', () => {
-    process.env.ALLOWED_EMAIL_DOMAINS = 'gmail.com,hotmail.com';
+    process.env.ALLOWED_EMAIL_DOMAINS = 'hotmail.com';
 
-    expect(getAllowedEmailDomains()).toEqual(['uttcampus.edu.mx', 'utt.edu.mx']);
-    expect(isInstitutionalEmail('alguien@gmail.com')).toBe(false);
-    expect(isInstitutionalEmail('alumno@utt.edu.mx')).toBe(true);
+    expect(getAllowedEmailDomains()).toEqual(['uttcampus.edu.mx', 'utt.edu.mx', 'gmail.com']);
+    expect(isInstitutionalEmail('alguien@hotmail.com')).toBe(false);
+    expect(isInstitutionalEmail('demo@gmail.com')).toBe(true);
   });
 
   it('rechaza correos de dominios ajenos, vacíos o mal formados', () => {
-    expect(isInstitutionalEmail('alguien@gmail.com')).toBe(false);
     expect(isInstitutionalEmail('alguien@hotmail.com')).toBe(false);
     expect(isInstitutionalEmail('alguien@otro.edu.mx')).toBe(false);
     expect(isInstitutionalEmail('sin-arroba')).toBe(false);
@@ -47,7 +47,7 @@ describe('email-domain.util', () => {
 
   it('describe los dominios para los mensajes de error', () => {
     expect(describeAllowedEmailDomains()).toBe(
-      '@uttcampus.edu.mx y @utt.edu.mx',
+      '@uttcampus.edu.mx, @utt.edu.mx o @gmail.com',
     );
   });
 });

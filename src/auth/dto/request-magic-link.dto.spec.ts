@@ -1,4 +1,4 @@
-import { plainToInstance } from 'class-transformer';
+﻿import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { RequestMagicLinkDto } from './request-magic-link.dto';
 
@@ -20,17 +20,19 @@ describe('RequestMagicLinkDto', () => {
 
   it('acepta un correo @utt.edu.mx', async () => {
     const errors = await validateEmail('docente@utt.edu.mx');
-
     expect(errors).toHaveLength(0);
   });
 
-  it('rechaza correos de dominios ajenos', async () => {
-    const errors = await validateEmail('alguien@gmail.com');
+  it('acepta un correo @gmail.com (demo)', async () => {
+    const errors = await validateEmail('demo@gmail.com');
+    expect(errors).toHaveLength(0);
+  });
+
+  it('rechaza correos de dominios no permitidos', async () => {
+    const errors = await validateEmail('alguien@hotmail.com');
 
     expect(errors).toHaveLength(1);
-    expect(errors[0].constraints?.isInstitutionalEmail).toContain(
-      'correos institucionales',
-    );
+    expect(errors[0].constraints?.isInstitutionalEmail).toContain('@gmail.com');
   });
 
   it('rechaza correos con formato inválido', async () => {
