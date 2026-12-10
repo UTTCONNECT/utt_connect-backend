@@ -153,10 +153,26 @@ export class AuthService {
         payload: { emailSent },
       });
 
+      // Link directo al callback del frontend (evita que Firebase action handler consuma el oobCode).
+      let callbackLink = devLink;
+      try {
+        const u = new URL(devLink);
+        const oobCode = u.searchParams.get('oobCode');
+        const apiKey = u.searchParams.get('apiKey');
+        if (oobCode) {
+          const cb = new URL(`${this.config.get<string>('app.frontendUrl')}/auth/callback`);
+          cb.searchParams.set('oobCode', oobCode);
+          if (apiKey) cb.searchParams.set('apiKey', apiKey);
+          cb.searchParams.set('email', dto.email);
+          cb.searchParams.set('correlationId', correlationId);
+          callbackLink = cb.toString();
+        }
+      } catch {}
+
       return {
         correlationId,
         expiresAt: request.expiresAt,
-        ...(devLink ? { devLink } : {}),
+        ...(callbackLink ? { devLink: callbackLink } : {}),
       };
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
