@@ -15,8 +15,12 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('devuelve la información del API', () => {
+      expect(appController.getInfo()).toEqual({
+        name: 'UTT Connect API',
+        version: '1.0.0',
+        status: 'running',
+      });
     });
   });
 });

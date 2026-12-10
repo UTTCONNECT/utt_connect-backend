@@ -1,98 +1,115 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# UTT Connect — Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API REST y WebSocket (Socket.io) para UTT Connect, construida con NestJS,
+TypeORM y PostgreSQL. La autenticación usa enlaces mágicos de Firebase
+Authentication y la API emite su propio JWT.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Requisitos
 
-## Description
+- Node.js 20+
+- PostgreSQL 14+ con extensiones `citext` y `pgcrypto` (las habilita
+  `001_auth.sql`)
+- Proyecto Firebase con Authentication por correo electrónico habilitado
+  (o el emulador de Firebase Auth)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
+## Configuración
 
 ```bash
-$ npm install
+npm install
+cp .env.example .env
+# Edita .env con tus credenciales de PostgreSQL y Firebase
 ```
 
-## Compile and run the project
+Variables principales:
+
+| Variable | Descripción |
+| --- | --- |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Conexión PostgreSQL |
+| `JWT_SECRET` | Secreto de firma del JWT (mínimo 32 caracteres) |
+| `JWT_EXPIRES_IN` | Vigencia del JWT (por defecto `1h`) |
+| `FIREBASE_PROJECT_ID` | Proyecto de Firebase |
+| `FIREBASE_AUTH_EMULATOR_HOST` | Host del emulador (`127.0.0.1:9099`) |
+| `FIREBASE_WEB_API_KEY` | Clave web para enviar el correo del enlace mágico |
+| `FRONTEND_URL` | URL del frontend para el enlace de continuación |
+| `MAGIC_LINK_TTL_MINUTES` | Vigencia del enlace (10–15 minutos, ADR-001) |
+| `ALLOWED_EMAIL_DOMAINS` | Dominios institucionales permitidos, separados por coma y sin `@` (por defecto `uttcampus.edu.mx,utt.edu.mx`) |
+
+> El anteproyecto menciona `@utt.edu.mx` y `@uttcampus.edu.mx` sin confirmar
+> el dominio oficial. Mientras se define, la API acepta ambos; para restringir
+> el acceso basta con ajustar `ALLOWED_EMAIL_DOMAINS` (sin recompilar).
+
+## Base de datos
+
+Aplica primero las migraciones de `DOCUMENTATION/db/migrations` y después
+las de `db/migrations` (ver `db/migrations/README.md`).
+
+## Ejecutar
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm run start:dev     # desarrollo con recarga
+npm run build         # compilar a dist/
+npm run start:prod    # producción (requiere build)
 ```
 
-## Run tests
+La API queda en `http://localhost:3000`. El endpoint `GET /health` verifica
+la conexión a PostgreSQL.
+
+## Pruebas
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run lint
+npm run test
+npm run test:e2e
+npm run build
 ```
 
-## Deployment
+Las pruebas unitarias mockean los repositorios de TypeORM y no requieren
+base de datos. Las pruebas e2e levantan módulos de Nest con dependencias
+simuladas para validar el pipeline HTTP (guards, validación, códigos de
+estado) sin una base de datos real.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Endpoints principales
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/` | Información de la API |
+| `GET` | `/health` | Estado del API y PostgreSQL |
+| `POST` | `/auth/magic-link` | Solicitar enlace mágico (público) |
+| `POST` | `/auth/verify` | Verificar ID token de Firebase y emitir JWT |
+| `GET` | `/auth/me` | Datos y permisos del usuario autenticado |
+| `POST` | `/auth/logout` | Registrar cierre de sesión |
+| `GET/PATCH` | `/users/me` | Perfil propio |
+| `GET` | `/users` | Listar usuarios (admin) |
+| `POST` | `/users` | Pre-registrar cuenta institucional (admin) |
+| `PATCH` | `/users/:id/status` | Cambiar estado (admin) |
+| `DELETE` | `/users/:id` | Baja lógica (admin) |
+| `GET` | `/rbac/roles`, `/rbac/permissions` | Catálogos RBAC |
+| `POST/PUT` | `/rbac/...` | Gestión de roles y permisos |
+| `GET` | `/departments` | Departamentos (público) |
+| `POST/PATCH/DELETE` | `/departments/...` | Gestión (admin) |
+| `GET` | `/announcements` | Avisos publicados (público) |
+| `POST/PATCH/DELETE` | `/announcements/...` | Publicar/gestionar avisos |
+| `GET` | `/notifications` | Bandeja del usuario |
+| `POST` | `/notifications/device-tokens` | Registrar token FCM |
+| `POST` | `/notifications/send` | Enviar notificación puntual (admin) |
+| `POST` | `/notifications/broadcast` | Enviar a todos los activos (admin) |
+| `GET` | `/chat/conversations` | Conversaciones del usuario |
+| `POST` | `/chat/conversations` | Iniciar chat con un departamento |
+| `GET/POST` | `/chat/conversations/:id/messages` | Leer/enviar mensajes |
+| `POST` | `/chat/conversations/:id/read` | Marcar como leído |
+| `POST` | `/uploads` | Subir adjunto de chat (máx. 10 MB, autenticado) |
+| `GET` | `/audit/events` | Consultar auditoría (admin) |
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+WebSocket: namespace `/chat`, token en `auth.token` o cabecera
+`Authorization: Bearer <jwt>`. Eventos: `chat:join`, `chat:message`,
+`chat:typing`, `chat:error`.
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+## Seguridad
 
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- `JwtAuthGuard` protege todas las rutas salvo las marcadas con `@Public()`.
+- `PermissionsGuard` valida permisos `modulo.accion` contra la base de datos.
+- `ThrottlerGuard` limita la tasa global; los endpoints de autenticación
+  tienen límites más estrictos.
+- Los errores de auditoría nunca interrumpen el flujo principal: se
+  registran en el log.
+- Ningún secreto se versiona; `.env` está ignorado por Git.
