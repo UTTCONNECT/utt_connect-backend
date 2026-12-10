@@ -206,9 +206,9 @@ describe('AuthService', () => {
     expect(result.user.email).toBe('alumno@uttcampus.edu.mx');
   });
 
-  it('respeta los dominios configurados en ALLOWED_EMAIL_DOMAINS', async () => {
+  it('ignora ALLOWED_EMAIL_DOMAINS y solo acepta dominios institucionales permitidos', async () => {
     const original = process.env.ALLOWED_EMAIL_DOMAINS;
-    process.env.ALLOWED_EMAIL_DOMAINS = 'utt.edu.mx';
+    process.env.ALLOWED_EMAIL_DOMAINS = 'gmail.com';
 
     try {
       firebase.verifyIdToken.mockResolvedValueOnce({
@@ -216,10 +216,19 @@ describe('AuthService', () => {
         email_verified: true,
         uid: 'uid-campus',
       });
+      users.findOneBy.mockResolvedValueOnce({
+        id: 'user-2',
+        email: 'alumno@uttcampus.edu.mx',
+        displayName: 'Alumno',
+        statusCode: 'active',
+        emailVerifiedAt: new Date(),
+        lastLoginAt: null,
+      });
+      users.save.mockImplementationOnce((value: unknown) => value);
 
-      await expect(
-        service.verify({ idToken: 'token' }, context),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      const result = await service.verify({ idToken: 'token' }, context);
+
+      expect(result.user.email).toBe('alumno@uttcampus.edu.mx');
     } finally {
       if (original === undefined) {
         delete process.env.ALLOWED_EMAIL_DOMAINS;

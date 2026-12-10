@@ -1,24 +1,12 @@
-/**
- * Dominios institucionales permitidos.
+﻿/**
+ * Dominios institucionales permitidos para magic link / acceso.
  *
- * El anteproyecto menciona tanto `@utt.edu.mx` como `@uttcampus.edu.mx`, por
- * lo que la lista se controla con `ALLOWED_EMAIL_DOMAINS` (separada por comas)
- * para poder confirmar el dominio oficial sin tocar código.
+ * Bloqueado intencionalmente a solo estos dos dominios.
  */
-export const DEFAULT_ALLOWED_EMAIL_DOMAINS = [
-  'uttcampus.edu.mx',
-  'utt.edu.mx',
-] as const;
+export const ALLOWED_EMAIL_DOMAINS = ['uttcampus.edu.mx', 'utt.edu.mx'] as const;
 
 export function getAllowedEmailDomains(): string[] {
-  const raw = process.env.ALLOWED_EMAIL_DOMAINS;
-  const source =
-    raw && raw.trim() !== '' ? raw : DEFAULT_ALLOWED_EMAIL_DOMAINS.join(',');
-
-  return source
-    .split(',')
-    .map((domain) => domain.trim().toLowerCase().replace(/^@/, ''))
-    .filter((domain) => domain.length > 0);
+  return [...ALLOWED_EMAIL_DOMAINS];
 }
 
 export function isInstitutionalEmail(email: string): boolean {
@@ -36,5 +24,5 @@ export function isInstitutionalEmail(email: string): boolean {
 export function describeAllowedEmailDomains(): string {
   return getAllowedEmailDomains()
     .map((domain) => `@${domain}`)
-    .join(', ');
+    .join(' y ');
 }
